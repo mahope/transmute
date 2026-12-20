@@ -58,7 +58,7 @@ def site_url() -> str:
 NPM_URL = f"https://www.npmjs.com/package/{package()['name']}"
 REPO = repo_url()
 BASE = site_url()
-UMAMI_DOMAINS = urlsplit(BASE).hostname
+UMAMI_DOMAINS = f"{urlsplit(BASE).hostname},www.{urlsplit(BASE).hostname}"
 
 # Order matters: it is the order on the front page and for previous/next links.
 GUIDES = [

@@ -65,7 +65,7 @@ test('every page carries one Umami tag with this site\'s website id and domain, 
     }
     assert.equal(tags.length, 1, `${name}: ${tags.length} tracker tags`);
     assert.match(tags[0], new RegExp(`data-website-id="${WEBSITE_ID}"`), name);
-    assert.match(tags[0], /data-domains="transmute\.run"/, name);
+    assert.match(tags[0], /data-domains="transmute\.run,www\.transmute\.run"/, name);
     assert.match(tags[0], /data-before-send="umamiBeforeSend"/, name);
     assert.match(tags[0], /\bdefer\b/, name);
     assert.equal(scrubs.length, 1, `${name}: ${scrubs.length} scrubber tags`);
