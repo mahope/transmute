@@ -30,7 +30,8 @@ ACCENT = "#0f7b6c"
 BUGBOTTLE_SRC = "https://cdn.jsdelivr.net/npm/bugbottle@0.5.0/dist/bugbottle.js"
 # Cookieless visitor statistics on the self-hosted Umami (stats.mahoje.dk, EU). The website id is
 # public. `data-domains` keeps previews and local builds out of the numbers. Outbound-link,
-# file-download and form events come from /umami-events.js, which the CSP allows as a file.
+# file-download and form events come from /site-events.js. /query-scrub.js defines umamiBeforeSend
+# (query string cut to utm_* and ref); both are files because the CSP allows no inline script.
 UMAMI_SRC = "https://stats.mahoje.dk/s.js"
 UMAMI_WEBSITE_ID = "bd7f9717-13a6-4800-8be8-c01d6a1d0dce"
 
@@ -279,8 +280,9 @@ def head_common(url: str, lang: str, og_image: str, og_type: str, og_alt: str) -
 <link rel="stylesheet" href="{asset("/style.css")}">
 <script src="{asset("/theme.js")}"></script>
 <script src="{asset("/site.js")}" defer></script>
-<script defer src="{UMAMI_SRC}" data-website-id="{UMAMI_WEBSITE_ID}" data-domains="{UMAMI_DOMAINS}"></script>
-<script src="{asset("/umami-events.js")}" defer></script>'''
+<script src="{asset("/query-scrub.js")}"></script>
+<script defer src="{UMAMI_SRC}" data-website-id="{UMAMI_WEBSITE_ID}" data-domains="{UMAMI_DOMAINS}" data-before-send="umamiBeforeSend"></script>
+<script src="{asset("/site-events.js")}" defer></script>'''
 
 
 def strip_head(head: str) -> str:
@@ -295,7 +297,7 @@ def strip_head(head: str) -> str:
         r'<link rel="preconnect"[^>]*>\n?',
         r'<link rel="preload"[^>]*>\n?',
         r'<link rel="stylesheet"[^>]*>\n?',
-        r'<script src="/(?:site|theme|umami-events).js[^"]*"[^>]*></script>\n?',
+        r'<script src="/(?:site|theme|query-scrub|site-events).js[^"]*"[^>]*></script>\n?',
         r'<script defer src="https://stats\.mahoje\.dk/s\.js"[^>]*></script>\n?',
         r'<script type="application/ld\+json">.*?</script>\n?',
     ]

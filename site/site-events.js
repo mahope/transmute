@@ -1,7 +1,7 @@
 // Outbound-link, file-download and form-submission events for the self-hosted
 // Umami (stats.mahoje.dk). Umami has no queue before its script has loaded, so
 // every call goes through send(), which waits up to 15 s for window.umami and
-// never throws. The names and prop keys are the ones the old Plausible script
+// never throws. The names and prop keys are the ones the previous statistics script
 // used, because that history is imported under the same names:
 //   "Outbound Link: Click" {url}   a link to another host
 //   "File Download" {url}          a link to a file type below (query removed)

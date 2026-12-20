@@ -4,8 +4,10 @@
  * Judged on the bytes that are published and on the behaviour of the one file we ship:
  *   - every page of the site carries exactly one tracker tag with this site's website id
  *     and domain, plus the events file, and the sandboxed playground frame carries none;
+ *   - the tracker tag names umamiBeforeSend, which is defined by a first-party file loaded
+ *     before it (the CSP allows no inline script) and cuts the query string down to utm_* and ref;
  *   - the CSP lets that tag load and send, and names no other analytics host;
- *   - site/umami-events.js sends "Outbound Link: Click", "File Download" and
+ *   - site/site-events.js sends "Outbound Link: Click", "File Download" and
  *     "Form: Submission" under the names the imported history uses, waits up to 15 s for
  *     the tracker (Umami has no queue before it has loaded) and never throws.
  */
@@ -43,11 +45,12 @@ function pages(dir = siteDir) {
 
 const WEBSITE_ID = 'bd7f9717-13a6-4800-8be8-c01d6a1d0dce';
 const TAG = /<script\b[^>]*\bsrc="https:\/\/stats\.mahoje\.dk\/s\.js"[^>]*><\/script>/g;
-const EVENTS = /<script\b[^>]*\bsrc="\/umami-events\.js\?v=[0-9a-f]{8}"[^>]*><\/script>/g;
+const EVENTS = /<script\b[^>]*\bsrc="\/site-events\.js\?v=[0-9a-f]{8}"[^>]*><\/script>/g;
+const SCRUB = /<script\b[^>]*\bsrc="\/query-scrub\.js\?v=[0-9a-f]{8}"[^>]*><\/script>/g;
 // The playground frame runs untrusted expressions under its own CSP and has no tracker.
 const NO_TRACKER = new Set(['try.html']);
 
-test('every page carries one Umami tag with this site\'s website id and domain, and the events file', () => {
+test('every page carries one Umami tag with this site\'s website id and domain, the scrubber before it, and the events file after it', () => {
   const all = pages();
   assert.ok(all.length >= 20, `only ${all.length} pages found`);
   for (const file of all) {
@@ -55,39 +58,71 @@ test('every page carries one Umami tag with this site\'s website id and domain, 
     const html = readFileSync(file, 'utf8');
     const tags = html.match(TAG) ?? [];
     const events = html.match(EVENTS) ?? [];
+    const scrubs = html.match(SCRUB) ?? [];
     if (NO_TRACKER.has(name)) {
-      assert.equal(tags.length + events.length, 0, `${name} must not carry the tracker`);
+      assert.equal(tags.length + events.length + scrubs.length, 0, `${name} must not carry the tracker`);
       continue;
     }
     assert.equal(tags.length, 1, `${name}: ${tags.length} tracker tags`);
     assert.match(tags[0], new RegExp(`data-website-id="${WEBSITE_ID}"`), name);
     assert.match(tags[0], /data-domains="transmute\.run"/, name);
+    assert.match(tags[0], /data-before-send="umamiBeforeSend"/, name);
     assert.match(tags[0], /\bdefer\b/, name);
+    assert.equal(scrubs.length, 1, `${name}: ${scrubs.length} scrubber tags`);
     assert.equal(events.length, 1, `${name}: ${events.length} events tags`);
+    assert.ok(html.indexOf(scrubs[0]) < html.indexOf(tags[0]), `${name}: the scrubber must come before s.js`);
+    assert.ok(html.indexOf(tags[0]) < html.indexOf(events[0]), `${name}: the events file must come after s.js`);
+    assert.ok(!/<script>[^<]*umamiBeforeSend/.test(html), `${name}: inline script is not allowed by the CSP`);
   }
 });
 
-test('the events tag is versioned with the hash of the file it points at', async () => {
+test('the script tags are versioned with the hash of the files they point at', async () => {
   const { createHash } = await import('node:crypto');
-  const digest = createHash('md5').update(readFileSync(join(siteDir, 'umami-events.js'))).digest('hex').slice(0, 8);
   const html = readFileSync(join(siteDir, 'index.html'), 'utf8');
-  assert.ok(html.includes(`/umami-events.js?v=${digest}`), 'index.html points at a stale umami-events.js');
+  for (const file of ['site-events.js', 'query-scrub.js']) {
+    const digest = createHash('md5').update(readFileSync(join(siteDir, file))).digest('hex').slice(0, 8);
+    assert.ok(html.includes(`/${file}?v=${digest}`), `index.html points at a stale ${file}`);
+  }
 });
 
-test('the CSP allows the tracker to load and to send, and names no other analytics host', () => {
+test('the CSP allows the tracker to load and to send, names no other analytics host and no inline script', () => {
   const headers = readFileSync(join(siteDir, '_headers'), 'utf8');
   const csp = headers.split('\n').find((line) => /^\s*Content-Security-Policy: default-src 'self'/.test(line));
   assert.ok(csp, 'no site-wide CSP');
   const directive = (name) => (csp.match(new RegExp(`${name} ([^;]*)`)) ?? [])[1]?.split(' ') ?? [];
   assert.ok(directive('script-src').includes('https://stats.mahoje.dk'), 'script-src');
   assert.ok(directive('connect-src').includes('https://stats.mahoje.dk'), 'connect-src');
+  assert.ok(!directive('script-src').includes("'unsafe-inline'"), 'the scrubber is a file because script-src allows no inline script');
   const hosts = [...directive('script-src'), ...directive('connect-src')].filter((s) => s.startsWith('https://'));
   assert.deepEqual([...new Set(hosts)].sort(), ['https://cdn.jsdelivr.net', 'https://mahope.tools', 'https://stats.mahoje.dk']);
 });
 
-// --- site/umami-events.js, run in a vm against a hand-made DOM -----------------------------
+// --- site/query-scrub.js: what leaves the browser -------------------------------------------
 
-const source = readFileSync(join(siteDir, 'umami-events.js'), 'utf8');
+test('umamiBeforeSend keeps only utm_* and ref, reduces the referrer to a path or origin + path, and drops a repeated pageview', () => {
+  const ctx = { window: {}, location: { origin: 'https://transmute.run' }, URL, URLSearchParams };
+  vm.createContext(ctx);
+  vm.runInContext(readFileSync(join(siteDir, 'query-scrub.js'), 'utf8'), ctx);
+  const run = (payload) => {
+    const out = ctx.window.umamiBeforeSend('pageview', payload);
+    return out === false ? false : JSON.parse(JSON.stringify(out));
+  };
+  assert.deepEqual(run({ url: 'https://transmute.run/guides/csv-to-sql/?code=abc&utm_source=x&REF=y#h', referrer: 'https://example.org/a/b?token=1#z', title: 't' }),
+    { url: '/guides/csv-to-sql/?utm_source=x&REF=y', referrer: 'https://example.org/a/b', title: 't' });
+  assert.equal(run({ url: 'https://transmute.run/search/?q=secret' }).url, '/search/');
+  // Same-site referrers arrive as a bare path: query removed, origin not repeated.
+  assert.deepEqual(run({ url: '/x?code=1', referrer: '/prev?code=2' }), { url: '/x', referrer: '/prev' });
+  assert.equal(run({ url: '/y', referrer: 'https://transmute.run/a?t=1' }).referrer, '/a');
+  // replaceState with a new query on the same path is not a new pageview; events always go through.
+  assert.equal(run({ url: '/z?a=1' }).url, '/z');
+  assert.equal(run({ url: '/z?a=2' }), false);
+  assert.equal(run({ url: '/z', name: 'File Download' }).name, 'File Download');
+  assert.equal(run({ url: '/z', name: 'File Download' }).name, 'File Download');
+});
+
+// --- site/site-events.js, run in a vm against a hand-made DOM -----------------------------
+
+const source = readFileSync(join(siteDir, 'site-events.js'), 'utf8');
 
 function world({ umami = true, throws = false, host = 'transmute.run' } = {}) {
   const listeners = {};

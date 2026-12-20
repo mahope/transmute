@@ -24,7 +24,10 @@
 /theme.js
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
-/umami-events.js
+/site-events.js
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/query-scrub.js
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
 /engine.js
