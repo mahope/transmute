@@ -109,6 +109,19 @@ test('a tag ahead of package.json is refused', () => {
   );
 });
 
+test('a desktop build tag is not a CLI release, and does not hide a wrong CLI tag', () => {
+  const dir = repo({ version: '0.3.0' });
+  git(dir, 'tag', 'desktop-v0.2.1');
+  git(dir, 'tag', 'desktop-v9.0.0');
+  assert.deepEqual(inspectVersion(dir), { version: '0.3.0', problems: [], tags: [], shallow: false });
+  git(dir, 'tag', 'v0.2.1');
+  git(dir, 'tag', 'my-desktop-v0.2.1');
+  const { problems } = inspectVersion(dir);
+  assert.equal(problems.length, 2, problems.join(' / '));
+  assert.ok(problems.some((p) => /Tag v0\.2\.1 points at a commit whose package\.json says 0\.3\.0/.test(p)));
+  assert.ok(problems.some((p) => /Tag my-desktop-v0\.2\.1 is not a v<major>/.test(p)));
+});
+
 test('a matching tag behind the current version is fine', () => {
   const dir = repo({ version: '0.2.0' });
   git(dir, 'tag', 'v0.2.0');

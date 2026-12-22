@@ -1476,6 +1476,27 @@ check('the privacy pages say where the fonts come from, and the stylesheet prove
   }
 });
 
+// A desktop build is published here under desktop-v<version>. publish.yml and
+// homebrew-bump.yml act on tags, so a wider pattern ("*", "**v*") or a trigger on
+// releases would send a desktop tag to npm or Homebrew.
+check('a desktop-v tag starts no workflow', () => {
+  const workflows = join(root, '.github', 'workflows');
+  for (const name of readdirSync(workflows).filter(entry => /\.ya?ml$/.test(entry))) {
+    const source = readFileSync(join(workflows, name), 'utf8').replace(/^\s*#.*\n/gm, '');
+    const on = /^on:\n((?:[ \t].*\n|\n)+)/m.exec(source)?.[1];
+    assert(on, `${name} does not write its triggers as an "on:" block, so this check cannot read whether a desktop-v tag starts it`);
+    assert(!/^ {2}(?:release|create):/m.test(on), `${name} runs when any tag or release is created, a desktop-v one included`);
+    const push = /^ {2}push:.*\n((?: {4}.*\n|\n)*)/m.exec(on);
+    if (!push) continue;
+    assert(/^ {4}(?:branches|tags):/m.test(push[1]), `${name} runs on every push, tags included; name its branches or tags`);
+    const tags = /^ {4}tags:[ \t]*(.*)\n((?: {6}.*\n)*)/m.exec(push[1]);
+    if (!tags) continue;
+    const patterns = `${tags[1]}\n${tags[2]}`.match(/[^\s"',[\]]+/g)?.filter(word => word !== '-') ?? [];
+    assert(patterns.length > 0 && patterns.every(pattern => pattern.startsWith('v')),
+      `${name} runs on the tags ${patterns.join(', ')}; only patterns that start with v are sure to leave a desktop-v tag alone`);
+  }
+});
+
 check('the desktop app is not built or published from this repository', () => {
   for (const path of ['desktop', 'src-tauri', 'Cargo.toml', 'Cargo.lock', 'tauri.conf.json']) {
     assert(!existsSync(join(root, path)), `${path} is back in the public repository; the desktop app is built from the private repository`);

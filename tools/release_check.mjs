@@ -52,11 +52,17 @@ function committedVersion(repo, rev) {
   }
 }
 
-/** Every tag that claims to be a release, with the version its commit carried. */
+/**
+ * Tags for Transmute Desktop builds. They carry the desktop app's own version, not
+ * package.json's, so none of the npm rules below say anything about them.
+ */
+const DESKTOP_TAG = /^desktop-v/;
+
+/** Every tag that claims to be a CLI release, with the version its commit carried. */
 function taggedVersions(repo) {
   return git(repo, 'tag', '--list')
     .split('\n')
-    .filter(Boolean)
+    .filter((tag) => tag && !DESKTOP_TAG.test(tag))
     .map((tag) => {
       const claimed = /^v(\d+\.\d+\.\d+)$/.exec(tag)?.[1] ?? null;
       let carried = null;
