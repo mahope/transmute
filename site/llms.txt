@@ -10,7 +10,7 @@ Pipeline steps are JSON objects run in order. Expressions are plain JavaScript w
 
 ## Desktop Pro
 
-The command line tool is free, unlimited and MIT licensed, and stays that way. The desktop app (macOS and Windows, built with Tauri; no Linux build) is free to download with three transformations per launch. Desktop Pro is a one-time purchase of 19 USD for up to three machines, and unlocks unlimited transformations in the app. The app has every pipeline step except `add` and `join`. Refunds within 14 days. The CLI has no limits and no licence check at all.
+The command line tool is free, unlimited and MIT licensed, and stays that way. The desktop app (macOS and Windows, built with Tauri; no Linux build) is free for three transformations per launch. Desktop Pro is a one-time purchase of 19 USD for up to three machines, and unlocks unlimited transformations in the app. The app has every pipeline step except `add` and `join`. Refunds within 14 days. The CLI has no limits and no licence check at all.
 
 Current availability:
 

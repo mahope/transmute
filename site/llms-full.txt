@@ -6,11 +6,11 @@ Transmute is an offline command-line tool and desktop app for converting data fi
 
 - Global install: `npm i -g @mahope/transmute` (requires Node.js 22 or newer, no other dependencies)
 - Run once without installing: `npx @mahope/transmute data.yaml -o json`
-- Desktop app (macOS and Windows, built with Tauri; no Linux build): https://transmute.run/desktop/. Free to download with three transformations per launch; Pro is a one-time purchase of 19 USD for up to three machines. The CLI has no limits.
+- Desktop app (macOS and Windows, built with Tauri; no Linux build): https://transmute.run/desktop/. Free for three transformations per launch; Pro is a one-time purchase of 19 USD for up to three machines. The CLI has no limits.
 
 ## Desktop Pro and licence activation
 
-The command line tool is free, unlimited and MIT licensed. The desktop app is free to download with three transformations per launch. Desktop Pro is a one-time purchase of 19 USD for up to three machines, and unlocks unlimited transformations in the app. The app has every pipeline step except `add` and `join`. Full refund within 14 days: https://transmute.run/refund/. Seller: Mahope, CVR 39413892, Denmark. The CLI has no limits and no licence check at all.
+The command line tool is free, unlimited and MIT licensed. The desktop app is free for three transformations per launch. Desktop Pro is a one-time purchase of 19 USD for up to three machines, and unlocks unlimited transformations in the app. The app has every pipeline step except `add` and `join`. Full refund within 14 days: https://transmute.run/refund/. Seller: Mahope, CVR 39413892, Denmark. The CLI has no limits and no licence check at all.
 
 Current availability:
 
