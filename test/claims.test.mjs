@@ -631,14 +631,20 @@ test('the support page, stripped of the product it sends, is refused', () => {
   // one is, so a reader with two keys the same shape was told the diagnosis and
   // not the treatment. The same sentence on llms.txt did carry the answer, which
   // is what made it a page defect rather than a missing fact.
-  const dir = repo();
-  const file = join(dir, 'site', 'support', 'index.html');
-  const text = readFileSync(file, 'utf8');
-  assert.match(text, /<code>transmute-desktop<\/code>/, 'the support page is expected to name the product it sends; this is the bug under test');
-  writeFileSync(file, text.replace('<code>transmute-desktop</code>', '<code>the product name</code>'));
-  const { code, output } = contractCheck(dir);
-  assert.equal(code, 1, 'a page that names a refused key must say which product this one is');
-  assert.match(output, /site\/support\/index\.html tells a reader that a key bought for another product is refused, but states no product key/);
+  //
+  // In both sale states: the buy button carries the key in an attribute, which
+  // answered for the page as soon as the sale was open.
+  for (const purchasable of [false, true]) {
+    const dir = repo();
+    setRelease(dir, { purchasable });
+    const file = join(dir, 'site', 'support', 'index.html');
+    const text = readFileSync(file, 'utf8');
+    assert.match(text, /<code>transmute-desktop<\/code>/, 'the support page is expected to name the product it sends; this is the bug under test');
+    writeFileSync(file, text.replace('<code>transmute-desktop</code>', '<code>the product name</code>'));
+    const { code, output } = contractCheck(dir);
+    assert.equal(code, 1, 'a page that names a refused key must say which product this one is');
+    assert.match(output, /site\/support\/index\.html tells a reader that a key bought for another product is refused, but states no product key/);
+  }
 });
 
 test('a page that starts naming a refused key is held to the envelope the day it does', () => {

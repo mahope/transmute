@@ -1028,7 +1028,8 @@ check('a file that says a key is refused for another product says which product 
 
   let named = 0;
   for (const file of claimed) {
-    const text = readFileSync(file, 'utf8');
+    // The buy button carries the product key in an attribute no reader sees.
+    const text = readFileSync(file, 'utf8').replace(/ data-product="[^"]*"/g, '');
     if (!WRONG_PRODUCT_REFUSAL.test(text)) continue;
     named += 1;
     for (const [needle, what] of envelope) {
