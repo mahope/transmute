@@ -70,6 +70,17 @@ function contractCheck(dir) {
   }
 }
 
+/** Set desktop_release in `dir` and rewrite its pages, as README.md says to. */
+function setRelease(dir, change, { generate = true } = {}) {
+  const contract = readJson(dir, 'tools/product-contract.json');
+  Object.assign(contract.desktop_release, change);
+  writeJson(dir, 'tools/product-contract.json', contract);
+  if (generate) execFileSync('python3', [join(dir, 'tools', 'site_chrome.py')], { stdio: ['ignore', 'ignore', 'pipe'] });
+}
+
+const LINK = 'https://buy.stripe.com/eVqbJ0dvdbaW55cgN9bMQ02';
+const page = (dir, ...path) => readFileSync(join(dir, 'site', ...path, 'index.html'), 'utf8');
+
 const readJson = (dir, file) => JSON.parse(readFileSync(join(dir, file), 'utf8'));
 const writeJson = (dir, file, value) => writeFileSync(join(dir, file), `${JSON.stringify(value, null, 2)}\n`);
 
@@ -412,11 +423,11 @@ test('a page whose path to the paid product crosses into another language is ref
   const dir = repo();
   const page = join(dir, 'site', 'da', 'index.html');
   const text = readFileSync(page, 'utf8');
-  assert.match(text, /href="\/da\/support\/#kob-pro"/, 'the Danish page is expected to point at the Danish path; this is the bug under test');
-  writeFileSync(page, text.replace('href="/da/support/#kob-pro"', 'href="/support/#buying-pro"'));
+  assert.match(text, /btn-quiet" href="\/da\/desktop\/"/, 'the Danish page is expected to point at the Danish path; this is the bug under test');
+  writeFileSync(page, text.replace('btn-quiet" href="/da/desktop/"', 'btn-quiet" href="/desktop/"'));
   const { code, output } = contractCheck(dir);
   assert.equal(code, 1, 'a path to the paid product that changes language must not pass');
-  assert.match(output, /site\/da\/index\.html is written in "da" but its path to the paid product, \/support\/#buying-pro, is a "en" page/);
+  assert.match(output, /site\/da\/index\.html is written in "da" but its path to the paid product, \/desktop\/, is a "en" page/);
 });
 
 test('a path to a paid product that leads nowhere is refused', () => {
@@ -519,7 +530,7 @@ test('a robots.txt that points language models at a file that cannot answer is r
   writeFileSync(file, text.replace('https://transmute.run/llms.txt', 'https://transmute.run/sitemap.xml'));
   const { code, output } = contractCheck(dir);
   assert.equal(code, 1, 'a pointer to a file with no price must not pass');
-  assert.match(output, /site\/sitemap\.xml is a file the site publishes for language models and states no payment link/);
+  assert.match(output, /site\/sitemap\.xml is a file the site publishes for language models and (?:states no payment link|does not say that Desktop Pro is off sale)/);
 });
 
 test('the file robots.txt hands a language model, stripped of its product key, is refused', () => {
@@ -583,7 +594,7 @@ test('a new llms file published without the call is refused the day it is added'
   writeFileSync(file, '# Transmute\n\nEt CLI der konverterer filer.\n');
   const { code, output } = contractCheck(dir);
   assert.equal(code, 1, 'a file published under the llms.txt convention must carry the same answer as the others');
-  assert.match(output, /site\/llms-da\.txt is a file the site publishes for language models and states no payment link/);
+  assert.match(output, /site\/llms-da\.txt is a file the site publishes for language models and (?:states no payment link|does not say that Desktop Pro is off sale)/);
 });
 
 test('llms-full.txt, stripped of a field name, is refused', () => {
@@ -798,6 +809,58 @@ test('a document that claims its examples are all run must say which ones are no
   const { code, output } = contractCheck(dir);
   assert.equal(code, 1, 'coverage that is only true by silence is the claim a reader finds out about first');
   assert.match(output, /claims ".*every command on this page.*" and names no exception/);
+});
+
+test('off sale: no page sells or links a build, and every sales page says so with an address', () => {
+  const dir = repo();
+  setRelease(dir, { purchasable: false });
+  const { code, output } = contractCheck(dir);
+  assert.equal(code, 0, output);
+  for (const path of [[], ['desktop'], ['support'], ['da'], ['da', 'desktop'], ['da', 'support']]) {
+    const html = page(dir, ...path);
+    assert.ok(!html.includes('buy.stripe.com'), `${path.join('/')} still sells`);
+    assert.match(html, path[0] === 'da' ? /Desktop er tilbage om få dage/ : /Desktop is back in a few days/);
+  }
+});
+
+test('on sale: the flag alone brings back every buy button and the downloads of that version', () => {
+  const dir = repo();
+  setRelease(dir, { purchasable: true, version: '0.2.2' });
+  const { code, output } = contractCheck(dir);
+  assert.equal(code, 0, output);
+  for (const path of [[], ['desktop'], ['support'], ['da'], ['da', 'desktop'], ['da', 'support']]) {
+    const html = page(dir, ...path);
+    assert.ok(html.includes(`href="${LINK}" data-product="transmute-desktop"`), `${path.join('/')} has no buy button`);
+    assert.doesNotMatch(html, /Desktop er tilbage om få dage|Desktop is back in a few days/);
+  }
+  assert.ok(page(dir, 'desktop').includes('/releases/download/desktop-v0.2.2/Transmute_0.2.2_x64-setup.exe"'));
+  assert.ok(readFileSync(join(dir, 'site', 'llms.txt'), 'utf8').includes(LINK));
+});
+
+test('a flag flipped without rewriting the pages is refused, in both directions', () => {
+  const opened = repo();
+  setRelease(opened, { purchasable: false });
+  setRelease(opened, { purchasable: true }, { generate: false });
+  assert.match(contractCheck(opened).output, /site\/index\.html has no buy button; run python3 tools\/site_chrome\.py/);
+  const closed = repo();
+  setRelease(closed, { purchasable: true });
+  setRelease(closed, { purchasable: false }, { generate: false });
+  assert.match(contractCheck(closed).output, /links the checkout, but desktop_release\.purchasable is false/);
+});
+
+test('a desktop build that cannot activate a new key is refused on sale', () => {
+  const dir = repo();
+  setRelease(dir, { purchasable: true, version: '0.2.0' });
+  const { code, output } = contractCheck(dir);
+  assert.equal(code, 1);
+  assert.match(output, /puts version 0\.2\.0 on sale, but builds before 0\.2\.1 cannot activate/);
+});
+
+test('a page that drops the seller from its footer is refused', () => {
+  const dir = repo();
+  const file = join(dir, 'site', 'terms', 'index.html');
+  writeFileSync(file, readFileSync(file, 'utf8').replace(/© \d{4} Mahope, CVR 39413892/, '© Transmute'));
+  assert.match(contractCheck(dir).output, /site\/terms\/index\.html does not name Mahope, CVR 39413892 in its footer/);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

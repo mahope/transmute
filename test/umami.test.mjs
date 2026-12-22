@@ -9,7 +9,9 @@
  *   - the CSP lets that tag load and send, and names no other analytics host;
  *   - site/site-events.js sends "Outbound Link: Click", "File Download" and
  *     "Form: Submission" under the names the imported history uses, waits up to 15 s for
- *     the tracker (Umami has no queue before it has loaded) and never throws.
+ *     the tracker (Umami has no queue before it has loaded) and never throws;
+ *   - it also tags every buy.stripe.com link with the campaign the visitor came from and
+ *     sends "checkout-klik" when one is clicked.
  */
 
 import assert from 'node:assert/strict';
@@ -124,7 +126,7 @@ test('umamiBeforeSend keeps only utm_* and ref, reduces the referrer to a path o
 
 const source = readFileSync(join(siteDir, 'site-events.js'), 'utf8');
 
-function world({ umami = true, throws = false, host = 'transmute.run' } = {}) {
+function world({ umami = true, throws = false, host = 'transmute.run', path = '/', search = '', session = new Map(), links = [] } = {}) {
   const listeners = {};
   const calls = [];
   const timers = [];
@@ -134,8 +136,11 @@ function world({ umami = true, throws = false, host = 'transmute.run' } = {}) {
   };
   const ctx = {
     window: win,
-    location: { host },
-    document: { addEventListener: (type, fn, capture) => { (listeners[type] ||= []).push({ fn, capture }); } },
+    location: { host, pathname: path, search },
+    URL,
+    URLSearchParams,
+    sessionStorage: session && { getItem: (k) => session.get(k) ?? null, setItem: (k, v) => session.set(k, v) },
+    document: { querySelectorAll: () => links, addEventListener: (type, fn, capture) => { (listeners[type] ||= []).push({ fn, capture }); } },
     Date: { now: () => now },
     setTimeout: (fn) => timers.push(fn),
   };
@@ -216,6 +221,47 @@ test('a throwing tracker or an event without a target never throws', () => {
     w.fire('click', { target: null });
     w.fire('submit', { target: null });
   });
+});
+
+const BUY = 'https://buy.stripe.com/eVqbJ0dvdbaW55cgN9bMQ02';
+const buy = () => ({ ...link(BUY, 'buy.stripe.com'), getAttribute: (n) => (n === 'data-product' ? 'transmute-desktop' : null) });
+const query = (a) => Object.fromEntries(new URL(a.href).searchParams);
+
+test('a buy link carries the campaign from the first tagged page of the visit, and no other parameter', () => {
+  const session = new Map();
+  world({ session, path: '/guides/csv-to-sql/', search: '?utm_source=news.letter&utm_medium=email&utm_campaign=jul%2026&code=secret' });
+  const a = buy();
+  world({ session, path: '/da/desktop/', links: [a] });
+  assert.equal(a.href.split('?')[0], BUY);
+  assert.deepEqual(query(a), {
+    utm_source: 'news.letter', utm_medium: 'email', utm_campaign: 'jul 26',
+    client_reference_id: 'transmute_da-desktop_news-letter',
+  });
+});
+
+test('a buy link without a campaign says direct, and blocked storage does not stop the tagging', () => {
+  const a = buy();
+  world({ links: [a] });
+  assert.deepEqual(query(a), { client_reference_id: 'transmute_home_direct' });
+  const b = buy();
+  world({ session: null, search: '?utm_source=x', links: [b] });
+  assert.deepEqual(query(b), { utm_source: 'x', client_reference_id: 'transmute_home_x' });
+});
+
+test('client_reference_id is always one Stripe accepts', () => {
+  const a = buy();
+  world({ path: `/${'long/'.repeat(60)}`, search: '?utm_source=%C3%A6%20%26%3Cb%3E', links: [a] });
+  assert.match(query(a).client_reference_id, /^[A-Za-z0-9_-]{1,200}$/);
+});
+
+test('a click on a buy link sends checkout-klik with product and source, and the outbound click without the query', () => {
+  const a = buy();
+  const w = world({ path: '/desktop/', search: '?utm_source=hn', links: [a] });
+  w.fire('click', { target: a });
+  assert.deepEqual(plain(w.calls), [
+    ['checkout-klik', { product: 'transmute-desktop', source: 'hn', page: 'desktop' }],
+    ['Outbound Link: Click', { url: BUY }],
+  ]);
 });
 
 console.log(`\n  umami: ${passed} passed, ${failed} failed`);

@@ -49,6 +49,10 @@ def site_url() -> str:
     return json.loads((ROOT / "tools" / "product-contract.json").read_text(encoding="utf-8"))["site_url"].rstrip("/")
 
 
+def contract() -> dict:
+    return json.loads((ROOT / "tools" / "product-contract.json").read_text(encoding="utf-8"))
+
+
 # The package, the repository and the site's own address are claims, and
 # package.json and tools/product-contract.json are the one place each of them can
 # be read from. Written out here, they become a second source that goes stale
@@ -58,6 +62,13 @@ def site_url() -> str:
 NPM_URL = f"https://www.npmjs.com/package/{package()['name']}"
 REPO = repo_url()
 BASE = site_url()
+CONTRACT = contract()
+PRO = CONTRACT["desktop_pro"]
+# Whether Desktop Pro can be bought, and which build the download links fetch.
+# Everything the pages say about either is written from this one object.
+RELEASE = CONTRACT["desktop_release"]
+SELLER = f'{CONTRACT["seller"]}, CVR {CONTRACT["cvr"]}'
+SUPPORT_EMAIL = CONTRACT["support_email"]
 UMAMI_DOMAINS = f"{urlsplit(BASE).hostname},www.{urlsplit(BASE).hostname}"
 
 # Order matters: it is the order on the front page and for previous/next links.
@@ -120,7 +131,7 @@ STRINGS = {
                family="Mahope tools:", family_label="Mahope tools",
                f_product="Transmute converts JSON, CSV, YAML, XML and SQL offline, from the terminal or a small desktop app.",
                f_install="Install the CLI", f_desktop="Desktop app", f_releases="Releases", f_cheatsheet="Cheat sheet",
-                f_family="Family", f_site="Site", f_privacy="Privacy", f_support="Support", f_security="Security", f_sitemap="Sitemap",
+                f_family="Family", f_site="Site", f_privacy="Privacy", f_support="Support", f_terms="Terms", f_refund="Refunds", f_security="Security", f_sitemap="Sitemap",
                f_report="Report a bug", f_badge="Feedback powered by",
                f_built='Built by Mads Holst Jensen · <a href="https://mahoje.dk">mahoje.dk</a> — developer and technical partner for small businesses, Odense, Denmark.',
                f_cookies="No cookies, no trackers — only cookieless visitor statistics (Umami, self-hosted in the EU).",
@@ -135,7 +146,7 @@ STRINGS = {
                family="Mahope tools:", family_label="Mahope tools",
                f_product="Transmute konverterer JSON, CSV, YAML, XML og SQL offline, fra terminalen eller en lille desktop-app.",
                f_install="Installér CLI'en", f_desktop="Desktop-app", f_releases="Udgivelser", f_cheatsheet="Cheat sheet",
-                f_family="Familie", f_site="Site", f_privacy="Privatliv", f_support="Support", f_security="Sikkerhed", f_sitemap="Sitemap",
+                f_family="Familie", f_site="Site", f_privacy="Privatliv", f_support="Support", f_terms="Vilkår", f_refund="Refusion", f_security="Sikkerhed", f_sitemap="Sitemap",
                f_report="Meld en fejl", f_badge="Feedback drevet af",
                f_built='Lavet af Mads Holst Jensen · <a href="https://mahoje.dk">mahoje.dk</a> — udvikler og teknisk partner for små virksomheder, Odense.',
                f_cookies="Ingen cookies, ingen trackere — kun cookieløs besøgsstatistik (Umami, selvhostet i EU).",
@@ -144,6 +155,94 @@ STRINGS = {
                toc="På denne side", updated="Opdateret", read="min. læsning", share="Kopiér link", shared="Link kopieret",
                top="Til toppen", footer_nav="Footer"),
 }
+
+
+FILE_LABELS = {
+    "macos_arm64": ("macOS, Apple silicon (.zip)", "macOS, Apple silicon (.zip)"),
+    "macos_x64": ("macOS, Intel (.zip)", "macOS, Intel (.zip)"),
+    "windows_exe": ("Windows, 64-bit installer (.exe)", "Windows, 64-bit installationsfil (.exe)"),
+    "windows_msi": ("Windows, 64-bit package (.msi)", "Windows, 64-bit pakke (.msi)"),
+}
+
+
+def download_urls() -> dict[str, str]:
+    base = RELEASE["download_base"] + "{file}"
+    return {key: base.replace("{file}", name).replace("{version}", RELEASE["version"])
+            for key, name in RELEASE["files"].items()}
+
+
+def mailto() -> str:
+    return f'<a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a>'
+
+
+def block_cta(lang: str) -> str:
+    """The buy button, or the notice that stands in its place, always with terms and refund beside it."""
+    price = f'{PRO["amount"]} {PRO["currency"]}'
+    if lang == "da":
+        terms = ('<a href="/da/terms/">Vilkår</a> · <a href="/da/refund/">14 dages refusion</a>')
+        if RELEASE["purchasable"]:
+            return (f'<p><a class="btn btn-primary" href="{PRO["payment_link"]}" data-product="{PRO["product_key"]}">Køb Desktop Pro for {price}</a></p>\n'
+                    f'<p class="buy-terms">Engangskøb, tre maskiner, intet abonnement. {terms}</p>')
+        return (f'<div class="sale-notice"><p><strong>Desktop er tilbage om få dage.</strong> En ny version er på vej, og Pro kan købes igen, når den er ude. '
+                f'Skriv til {mailto()}, hvis du har spørgsmål.</p></div>\n'
+                f'<p class="buy-terms">Prisen bliver {price} som engangskøb til tre maskiner. {terms}</p>')
+    terms = '<a href="/terms/">Terms</a> · <a href="/refund/">14-day refund</a>'
+    if RELEASE["purchasable"]:
+        return (f'<p><a class="btn btn-primary" href="{PRO["payment_link"]}" data-product="{PRO["product_key"]}">Buy Desktop Pro for {price}</a></p>\n'
+                f'<p class="buy-terms">One-time purchase, three machines, no subscription. {terms}</p>')
+    return (f'<div class="sale-notice"><p><strong>Desktop is back in a few days.</strong> A new version is on its way, and Pro goes back on sale when it is out. '
+            f'Write to {mailto()} if you have a question.</p></div>\n'
+            f'<p class="buy-terms">The price will be {price}, once, for three machines. {terms}</p>')
+
+
+def block_downloads(lang: str) -> str:
+    da = lang == "da"
+    if not RELEASE["purchasable"]:
+        return ("<p>Downloadlinkene kommer tilbage her sammen med den nye version.</p>" if da
+                else "<p>The download links return here together with the new version.</p>")
+    items = "".join(f'<li><a href="{url}">{FILE_LABELS[key][da]}</a></li>' for key, url in download_urls().items())
+    return f'<p>{"Nuværende version" if da else "Current version"}: {RELEASE["version"]}.</p>\n<ul>{items}</ul>'
+
+
+def block_signing(lang: str) -> str:
+    """How to open a build the operating system does not know, for each system whose build is unsigned."""
+    da, signed, out = lang == "da", RELEASE["signed"], []
+    if not signed["macos"]:
+        out.append(
+            "<p><strong>macOS:</strong> appen er endnu ikke signeret hos Apple, så macOS stopper den første gang. Pak zip-filen ud, og flyt Transmute til mappen Programmer. "
+            "Prøv at åbne den, luk advarslen, og vælg <em>Åbn alligevel</em> under Systemindstillinger, Anonymitet og sikkerhed. "
+            "Siger macOS, at appen er beskadiget, så kør denne kommando og åbn den igen:</p>\n" if da else
+            "<p><strong>macOS:</strong> the app is not signed with Apple yet, so macOS stops it the first time. Unzip the file and move Transmute to your Applications folder. "
+            "Try to open it, dismiss the warning, then choose <em>Open Anyway</em> under System Settings, Privacy &amp; Security. "
+            "If macOS says the app is damaged, run this command and open it again:</p>\n")
+        out.append("<pre><code>xattr -dr com.apple.quarantine /Applications/Transmute.app</code></pre>\n")
+    if not signed["windows"]:
+        out.append(
+            "<p><strong>Windows:</strong> installationsfilen er endnu ikke signeret, så SmartScreen viser en advarsel. Vælg <em>Flere oplysninger</em> og derefter <em>Kør alligevel</em>.</p>\n" if da else
+            "<p><strong>Windows:</strong> the installer is not signed yet, so SmartScreen shows a warning. Choose <em>More info</em>, then <em>Run anyway</em>.</p>\n")
+    if out:
+        out.append("<p>Gør det kun med en fil, du har hentet via linkene på denne side.</p>" if da else
+                   "<p>Only do this with a file you downloaded through the links on this page.</p>")
+        return "".join(out)
+    return ("<p>Appen er signeret og åbner uden advarsler.</p>" if da else "<p>The app is signed and opens without warnings.</p>")
+
+
+def block_status(lang: str) -> str:
+    """The sentence the files for language models carry; plain text, no HTML."""
+    if RELEASE["purchasable"]:
+        links = ", ".join(f"{FILE_LABELS[key][0]}: {url}" for key, url in download_urls().items())
+        return f"Buy it here: {PRO['payment_link']}. Downloads for version {RELEASE['version']}: {links}."
+    return ("It cannot be bought or downloaded right now: Desktop is back in a few days, when a new version is out. "
+            f"Questions: {SUPPORT_EMAIL}.")
+
+
+BLOCKS = {"cta": block_cta, "downloads": block_downloads, "signing": block_signing, "status": block_status}
+
+
+def render_blocks(text: str, lang: str) -> str:
+    """Fill every <!-- desktop:NAME --> … <!-- /desktop:NAME --> pair from tools/product-contract.json."""
+    return re.sub(r"(<!-- desktop:(\w+) -->).*?(<!-- /desktop:\2 -->)",
+                  lambda m: f"{m.group(1)}\n{BLOCKS[m.group(2)](lang)}\n{m.group(3)}", text, flags=re.S)
 
 
 def home_url(lang: str) -> str:
@@ -181,6 +280,7 @@ def header(lang: str, current: str, alt_url: str | None) -> str:
       <ul>
         <li><a href="{home}#guides"{cur("guides")}>{s["guides"]}</a></li>
         <li><a href="{home}#install"{cur("download")}>{s["download"]}</a></li>
+        <li><a href="{home}desktop/"{cur("desktop")}>Desktop</a></li>
         <li><a href="{NPM_URL}">npm</a></li>
         <li><a href="{REPO}">GitHub</a></li>
       </ul>
@@ -212,7 +312,7 @@ def footer(lang: str, alt_url: str | None) -> str:
         <p>{s["f_product"]}</p>
         <ul>
           <li><a href="{home}#install">{s["f_install"]}</a></li>
-          <li><a href="{home}#desktop">{s["f_desktop"]}</a></li>
+          <li><a href="{home}desktop/">{s["f_desktop"]}</a></li>
           <li><a href="/cheatsheet/">{s["f_cheatsheet"]}</a></li>
           <li><a href="{REPO}">GitHub</a></li>
           <li><a href="{REPO}/releases">{s["f_releases"]}</a></li>
@@ -226,6 +326,8 @@ def footer(lang: str, alt_url: str | None) -> str:
         <h2>{s["f_site"]}</h2>
         <ul>
           <li><a href="{support}">{s["f_support"]}</a></li>
+          <li><a href="{home}terms/">{s["f_terms"]}</a></li>
+          <li><a href="{home}refund/">{s["f_refund"]}</a></li>
           <li><a href="{privacy}">{s["f_privacy"]}</a></li>
           <li><a href="/.well-known/security.txt">{s["f_security"]}</a></li>
           <li><a href="/llms.txt">llms.txt</a></li>
@@ -240,7 +342,7 @@ def footer(lang: str, alt_url: str | None) -> str:
       </div>
     </div>
     <div class="footer-bottom">
-      <p>© {TODAY[:4]} Mads Holst Jensen · {s["f_lic"]}</p>
+      <p>© {TODAY[:4]} {SELLER} · {s["f_lic"]}</p>
       {lang_switch(lang, alt_url, "lang-switch lang-switch-footer")}
     </div>
   </div>
@@ -572,6 +674,7 @@ def process(path: Path) -> None:
     slug = rel.split("/")[1] if kind == "guide" else ""
     if rel == "try.html":
         return
+    before, text = text, render_blocks(text, lang)
 
     head_raw = re.search(r"<head>(.*?)</head>", text, flags=re.S).group(1)
     body = re.search(r"<body>(.*)</body>", text, flags=re.S).group(1)
@@ -611,7 +714,7 @@ def process(path: Path) -> None:
     new_head = kept + extra + "\n"
 
     # Body chrome
-    current = {"guide": "guides", "home": "home"}.get(kind, "none")
+    current = "desktop" if rel.endswith("desktop/index.html") else {"guide": "guides", "home": "home"}.get(kind, "none")
     body = re.sub(r'<a class="skip"[^>]*>.*?</a>\n?', "", body, count=1, flags=re.S)
     body = re.sub(r'<div class="family-bar">.*?</div>\n?', "", body, count=1, flags=re.S)
     body = re.sub(r'<header class="site-header">.*?</header>', header(lang, current, alt_url), body, count=1, flags=re.S)
@@ -668,7 +771,7 @@ def process(path: Path) -> None:
 
     out = re.sub(r"<head>.*?</head>", lambda m: "<head>\n" + new_head + "</head>", text, count=1, flags=re.S)
     out = re.sub(r"<body>.*</body>", lambda m: "<body>" + body + "</body>", out, count=1, flags=re.S)
-    if out != text:
+    if out != before:
         path.write_text(out, encoding="utf-8", newline="\n")
         print("updated", rel)
 
@@ -708,6 +811,8 @@ def main() -> int:
     shutil.copyfile(ROOT / "src" / "engine.js", SITE / "engine.js")
     tp = SITE / "try.html"
     tp.write_text(re.sub(r'src="/engine\.js[^"]*"', f'src="{asset("/engine.js")}"', tp.read_text(encoding="utf-8")), encoding="utf-8", newline="\n")
+    for path in sorted(SITE.glob("llms*.txt")):
+        path.write_text(render_blocks(path.read_text(encoding="utf-8"), "en"), encoding="utf-8", newline="\n")
     pages = sorted(SITE.rglob("*.html"))
     # Two passes: the first builds the search index, the second stamps its hash into every header.
     for path in pages:

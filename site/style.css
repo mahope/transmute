@@ -238,7 +238,7 @@ svg.icon { width: 1em; height: 1em; vertical-align: -0.15em; fill: none; stroke:
 .nav-toggle[aria-expanded="true"] .l2 { opacity: 0; }
 .nav-toggle[aria-expanded="true"] .l3 { transform: translateY(-6px) rotate(-45deg); }
 
-@media (max-width: 767px) {
+@media (max-width: 859px) {
   .search-open span, .search-open kbd { display: none; }
   .search-open { width: 2.25rem; padding: 0; }
 }
@@ -347,6 +347,9 @@ pre .cmd { color: var(--term-fg); }
 .btn-quiet:hover { border-color: var(--ink-3); color: var(--ink); }
 .btn-ghost { color: var(--ink-2); background: transparent; }
 .btn-ghost:hover { color: var(--ink); background: var(--surface-2); }
+.buy-terms { font-size: 0.9rem; color: var(--ink-2); }
+.sale-notice { border: 1px solid var(--warn-line); background: var(--warn-soft); border-radius: var(--radius); padding: 0.9em 1.1em; margin-bottom: 1.1em; }
+.sale-notice p { margin: 0; }
 
 .field { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
 .field > label, .field-label { font-size: 0.8rem; font-weight: 600; color: var(--ink-2); display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }

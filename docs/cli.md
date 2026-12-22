@@ -3185,7 +3185,7 @@ machines, with a visual pipeline builder for people who would rather not write
 JSON. The CLI in this repository is free, MIT licensed and complete on its own —
 you never need the desktop app to use Transmute.
 
-- Desktop and the purchase: https://transmute.run/
+- Desktop and the purchase: https://transmute.run/desktop/
 - License help: https://transmute.run/support/
 
 ## Keeping this page honest

@@ -10,7 +10,13 @@ Pipeline steps are JSON objects run in order. Expressions are plain JavaScript w
 
 ## Desktop Pro
 
-The command line tool is free, unlimited and MIT licensed, and stays that way. The desktop app (macOS, Windows, Linux, built with Tauri) is free to download with three transformations per launch. Desktop Pro is a one-time purchase of 19 USD for up to three machines, and unlocks unlimited transformations in the app: https://buy.stripe.com/eVqbJ0dvdbaW55cgN9bMQ02. The same page explains how to activate the key and what to do if it will not activate. The CLI has no limits and no licence check at all.
+The command line tool is free, unlimited and MIT licensed, and stays that way. The desktop app (macOS and Windows, built with Tauri; no Linux build) is free to download with three transformations per launch. Desktop Pro is a one-time purchase of 19 USD for up to three machines, and unlocks unlimited transformations in the app. The app has every pipeline step except `add` and `join`. Refunds within 14 days. The CLI has no limits and no licence check at all.
+
+Current availability:
+
+<!-- desktop:status -->
+It cannot be bought or downloaded right now: Desktop is back in a few days, when a new version is out. Questions: support@transmute.run.
+<!-- /desktop:status -->
 
 ## Licence activation
 
@@ -28,9 +34,16 @@ The desktop app activates a key against `https://mahope.tools/api/license/`. Eve
 - [Forside (Danish)](https://transmute.run/da/): the same page in Danish
 - [Playground in the browser](https://transmute.run/try/): paste a file and convert it, with no install and no Node.js
 - [Cheat sheet](https://transmute.run/cheatsheet/): every operation with a one-line example
+- [Transmute Desktop](https://transmute.run/desktop/): what the app does, CLI and Desktop compared, price, download, questions
 - [Support and licence](https://transmute.run/support/): buying Desktop Pro, activating the key on three machines, troubleshooting, contact
 - [Source and issues on GitHub](https://github.com/mahope/transmute)
 - [npm package](https://www.npmjs.com/package/@mahope/transmute)
+
+## Terms
+
+- [Terms of sale](https://transmute.run/terms/): seller Mahope, CVR 39413892, Denmark
+- [Refunds](https://transmute.run/refund/): full refund within 14 days
+- [Privacy](https://transmute.run/privacy/)
 
 ## Guides
 

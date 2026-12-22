@@ -34,7 +34,13 @@ const LOCKED = {
   order_email: 'orders@mahoje.dk',
   donation_link: 'https://donate.stripe.com/7sYeVcbn50wieFM8gDbMQ0c',
   site_url: 'https://transmute.run',
+  seller: 'Mahope',
+  cvr: '39413892',
+  support_email: 'support@transmute.run',
 };
+
+/** The first desktop build that activates against licence_api; older ones ask a server that is gone. */
+const FIRST_SELLABLE = '0.2.1';
 
 const NUMBER_WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, en: 1, to: 2, tre: 3, fire: 4, fem: 5, seks: 6, syv: 7, otte: 8, ni: 9, ti: 10 };
 const COUNT = `(?:\\d+|${Object.keys(NUMBER_WORDS).join('|')})`;
@@ -151,6 +157,11 @@ const root = resolve(dirname(scriptPath), '..');
 
 const contract = JSON.parse(readFileSync(join(root, 'tools', 'product-contract.json'), 'utf8'));
 const pro = contract.desktop_pro ?? {};
+const release = contract.desktop_release ?? {};
+const onSale = release.purchasable === true;
+/** The desktop builds the site may link, as tools/site_chrome.py writes them. */
+const downloads = Object.values(release.files ?? {})
+  .map(name => `${release.download_base}${name}`.replaceAll('{version}', release.version));
 const packageJson = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 
 /** Every public file that quotes a commercial claim. */
@@ -251,7 +262,7 @@ for (const file of claimed) {
           continue;
         }
         const plain = inner.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-        if (!DESKTOP_LABEL.test(plain)) {
+        if (!DESKTOP_LABEL.test(plain) || downloads.includes(url)) {
           continue;
         }
         if (PUBLIC_DOWNLOAD_CLAIM.test(url)) {
@@ -280,6 +291,8 @@ for (const file of claimed) {
 // from a search result intending to buy on them, and a buy button in a privacy
 // policy is the ontrængende case the product rules rule out.
 const PRO_PATH_EXEMPT = [
+  { match: /terms\/|refund\//, why: 'terms and refunds are what a buyer checks, and both link each other and the seller, not a button' },
+  { match: /desktop\//, why: 'the sales page itself, whose button the sale-state rule below asks for' },
   { match: /privacy/, why: 'a privacy page is not where a reader decides to buy, and selling there would be pushy' },
   { match: /404\.html$/, why: 'an error page has no reader to sell to' },
   { match: /search\//, why: 'search results are a list, not a landing page' },
@@ -289,6 +302,7 @@ const PRO_PATH_EXEMPT = [
 check('every page a reader lands on gives them a way to the paid product', () => {
   const buying = new Set([
     pro.payment_link,
+    '/desktop/', '/da/desktop/',
     '/support/', '/support/#buying-pro', '/da/support/', '/da/support/#kob-pro',
     '/#desktop', '/da/#desktop',
   ]);
@@ -337,6 +351,7 @@ check('every page a reader lands on gives them a way to the paid product', () =>
 // is exempt by being off-site rather than by being named here.
 const PRO_PATHS = new Set([
   pro.payment_link,
+  '/desktop/', '/da/desktop/',
   '/support/', '/support/#buying-pro', '/da/support/', '/da/support/#kob-pro',
   '/#desktop', '/da/#desktop',
 ]);
@@ -398,6 +413,70 @@ check('every path the paid-product rule accepts leads somewhere', () => {
     const ids = readFileSync(target, 'utf8').match(/\bid="([^"]+)"/g) ?? [];
     assert(ids.includes(`id="${fragment}"`),
       `the rule accepts ${href}, but the page it opens has no id="${fragment}"; the Danish support page calls that section "kob-pro", so the English anchor name leads nowhere`);
+  }
+});
+
+// Whether Desktop Pro can be bought is one flag, desktop_release.purchasable, and
+// tools/site_chrome.py writes every button, notice and download link from it. A
+// flag that is flipped without running the generator leaves the pages selling
+// something the contract says is closed, or the other way round, so this compares
+// the published bytes with the flag in both directions.
+const SALE_PAGES = [
+  ['site/index.html', '/'], ['site/desktop/index.html', '/'], ['site/support/index.html', '/'],
+  ['site/da/index.html', '/da/'], ['site/da/desktop/index.html', '/da/'], ['site/da/support/index.html', '/da/'],
+];
+const REGENERATE = 'run python3 tools/site_chrome.py after changing desktop_release';
+
+check('desktop_release describes a build that can be sold', () => {
+  assert(typeof release.purchasable === 'boolean', 'desktop_release.purchasable must be true or false');
+  assert(/^\d+\.\d+\.\d+$/.test(String(release.version)), `desktop_release.version is not a release version: ${release.version}`);
+  const order = v => v.split('.').reduce((n, part) => n * 1000 + Number(part), 0);
+  assert(!onSale || order(release.version) >= order(FIRST_SELLABLE),
+    `desktop_release puts version ${release.version} on sale, but builds before ${FIRST_SELLABLE} cannot activate a key bought today`);
+  const base = `${String(contract.cli?.repository)}/releases/download/`;
+  assert(String(release.download_base).startsWith(base) && release.download_base.endsWith('/'), `desktop_release.download_base must be a folder under ${base}`);
+  assert(downloads.length > 0 && downloads.every(url => !/[{}\s]/.test(url)), 'desktop_release.files must name at least one build, with no placeholder but {version}');
+  for (const system of ['macos', 'windows']) {
+    assert(typeof release.signed?.[system] === 'boolean', `desktop_release.signed.${system} must be true or false, because the page tells buyers how to open an unsigned app`);
+  }
+  const known = ['purchasable', 'version', 'download_base', 'files', 'signed'];
+  for (const key of Object.keys(release)) assert(known.includes(key), `contract.desktop_release.${key} is a claim no rule can contradict`);
+});
+
+check('the pages sell Desktop Pro exactly when the contract says it is on sale', () => {
+  for (const file of claimed) {
+    const text = readFileSync(file, 'utf8');
+    assert(onSale || !text.includes(pro.payment_link), `${label(file)} links the checkout, but desktop_release.purchasable is false; ${REGENERATE}`);
+    for (const [url] of text.matchAll(/https:\/\/github\.com\/[^\s"'<>)]*\/releases\/download\/[^\s"'<>),]*[^\s"'<>),.]/g)) {
+      assert(onSale && downloads.includes(url), `${label(file)} links the build ${url}, which is not one desktop_release puts on sale; ${REGENERATE}`);
+    }
+  }
+  for (const [page, home] of SALE_PAGES) {
+    const body = readFileSync(join(root, page), 'utf8').replace(/<footer\b[\s\S]*?<\/footer>/g, '');
+    const cta = /<!-- desktop:cta -->([\s\S]*?)<!-- \/desktop:cta -->/.exec(body)?.[1] ?? '';
+    assert(cta.includes(onSale ? `href="${pro.payment_link}" data-product="${pro.product_key}"` : `mailto:${contract.support_email}`),
+      `${page} has no ${onSale ? 'buy button' : 'notice that Desktop is on its way back, with the support address'}; ${REGENERATE}`);
+    for (const path of ['terms/', 'refund/']) {
+      assert(cta.includes(`href="${home}${path}"`), `${page} does not link ${home}${path} beside the buy button`);
+    }
+  }
+  for (const page of ['site/desktop/index.html', 'site/da/desktop/index.html']) {
+    const text = readFileSync(join(root, page), 'utf8');
+    for (const url of onSale ? downloads : []) assert(text.includes(`href="${url}"`), `${page} does not link ${url}; ${REGENERATE}`);
+  }
+});
+
+check('every page names the seller, and the legal pages do so in their text', () => {
+  const seller = `${contract.seller}, CVR ${contract.cvr}`;
+  for (const file of collect(join(root, 'site'), ['.html'])) {
+    if (label(file) === 'site/try.html') continue;
+    const text = readFileSync(file, 'utf8');
+    const footer = /<footer\b[\s\S]*?<\/footer>/.exec(text)?.[0] ?? '';
+    assert(footer.includes(seller), `${label(file)} does not name ${seller} in its footer`);
+    if (/\/(?:terms|refund|privacy)\//.test(label(file))) {
+      assert(text.replace(footer, '').includes(seller), `${label(file)} does not name ${seller} in its own text`);
+      assert(text.includes(`mailto:${contract.support_email}`), `${label(file)} does not give ${contract.support_email}`);
+    }
   }
 });
 
@@ -832,8 +911,10 @@ check('every file the site hands a language model can quote the price and activa
     const where = `site/${relative(join(root, 'site'), file).split('\\').join('/')}`;
     const text = readFileSync(file, 'utf8');
 
-    assert(text.includes(pro.payment_link),
+    assert(!onSale || text.includes(pro.payment_link),
       `${where} is a file the site publishes for language models and states no payment link, so it cannot be answered from; a model will not open /support/ and read the price off it`);
+    assert(onSale || text.includes(contract.support_email),
+      `${where} is a file the site publishes for language models and does not say that Desktop Pro is off sale, with ${contract.support_email} to ask; a model would send a buyer to a button that is not there`);
     assert(new RegExp(`\\b${pro.amount}\\s*(?:${pro.currency}|US\\$)`, 'i').test(text),
       `${where} is a file the site publishes for language models and states no price; the contract locks it at ${pro.amount} ${pro.currency}`);
 
@@ -1275,7 +1356,8 @@ check('every claim in the contract is one a rule can contradict', () => {
   // contradict: add it to LOCKED (Mads' Stripe contract) with a rule that reads
   // it, or derive it from committed code under `cli`.
 
-  const containers = new Set(['cli', 'desktop_pro']);
+  // desktop_release has its own rule, which refuses a key it does not know.
+  const containers = new Set(['cli', 'desktop_pro', 'desktop_release']);
   const read = new Set([
     ...Object.keys(LOCKED),
     'free_tier_transformations_per_launch',
