@@ -15,7 +15,7 @@ The command line tool is free, unlimited and MIT licensed. The desktop app is fr
 Current availability:
 
 <!-- desktop:status -->
-It cannot be bought or downloaded right now: Desktop is back in a few days, when a new version is out. Questions: support@transmute.run.
+Buy it here: https://buy.stripe.com/eVqbJ0dvdbaW55cgN9bMQ02. Downloads for version 0.2.1: macOS, Apple silicon (.dmg): https://github.com/mahope/transmute/releases/download/desktop-v0.2.1/Transmute-Desktop-0.2.1-macos-arm64.dmg, macOS, Apple silicon (.zip): https://github.com/mahope/transmute/releases/download/desktop-v0.2.1/Transmute-Desktop-0.2.1-macos-arm64.zip, macOS, Intel (.dmg): https://github.com/mahope/transmute/releases/download/desktop-v0.2.1/Transmute-Desktop-0.2.1-macos-x64.dmg, macOS, Intel (.zip): https://github.com/mahope/transmute/releases/download/desktop-v0.2.1/Transmute-Desktop-0.2.1-macos-x64.zip, Windows, 64-bit installer (.exe): https://github.com/mahope/transmute/releases/download/desktop-v0.2.1/Transmute-Desktop-0.2.1-windows-x64.exe, Windows, 64-bit package (.msi): https://github.com/mahope/transmute/releases/download/desktop-v0.2.1/Transmute-Desktop-0.2.1-windows-x64.msi, SHA-256 checksums for all files: https://github.com/mahope/transmute/releases/download/desktop-v0.2.1/SHA256SUMS.
 <!-- /desktop:status -->
 
 The desktop app activates a key against `https://mahope.tools/api/license/`. Every call is a POST with a JSON body of `license_key`, `device_id` and `product`, and CORS is open.

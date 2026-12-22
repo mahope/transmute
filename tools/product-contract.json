@@ -20,7 +20,7 @@
     "source_repository_private": true
   },
   "desktop_release": {
-    "purchasable": false,
+    "purchasable": true,
     "version": "0.2.1",
     "download_base": "https://github.com/mahope/transmute/releases/download/desktop-v{version}/",
     "files": {
