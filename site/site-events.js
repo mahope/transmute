@@ -8,9 +8,10 @@
 //   "Form: Submission"             a valid form being submitted
 //   "checkout-klik" {product, source, page}   a buy button (a buy.stripe.com link)
 //
-// Buy links also carry where the visitor came from. The utm_* tags of the first
-// tagged page in this tab are kept in sessionStorage and added to every
-// buy.stripe.com link, with client_reference_id = transmute_<page>_<utm_source>.
+// Buy links also carry where the visitor came from. The utm_* tags in the current
+// page's URL are added to every buy.stripe.com link, with client_reference_id =
+// transmute_<page>_<utm_source>. They are never written to the browser (no
+// storage, no cookies).
 (function () {
   "use strict";
 
@@ -18,20 +19,14 @@
     "rar", "gz", "zip", "avi", "mov", "mp4", "mpeg", "wmv", "midi", "mp3", "wav", "wma", "dmg"];
 
   var UTM = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"];
-  var STORE = "transmute-utm";
-  var campaign = readCampaign();
 
+  // Only this page's own URL: keeping the tags for later pages would need consent.
   function readCampaign() {
     var found = {};
     try {
-      var saved = JSON.parse(sessionStorage.getItem(STORE) || "null");
-      if (saved && typeof saved === "object") return saved;
-    } catch (e) { /* storage may be blocked; this page's own tags still count */ }
-    try {
       var query = new URLSearchParams(location.search);
       UTM.forEach(function (key) { if (query.get(key)) found[key] = query.get(key).slice(0, 150); });
-      if (Object.keys(found).length) sessionStorage.setItem(STORE, JSON.stringify(found));
-    } catch (e) { /* see above */ }
+    } catch (e) { /* an unreadable URL is a direct visit */ }
     return found;
   }
 
@@ -43,16 +38,20 @@
     return a.host === "buy.stripe.com";
   }
 
-  function source() {
+  function source(campaign) {
     return campaign.utm_source || "direct";
   }
 
   // Stripe drops a client_reference_id with any other character, or over 200 of them.
   function tagCheckout(a) {
     var url = new URL(a.href);
-    UTM.forEach(function (key) { if (campaign[key]) url.searchParams.set(key, campaign[key]); });
+    var campaign = readCampaign();
+    UTM.forEach(function (key) {
+      if (campaign[key]) url.searchParams.set(key, campaign[key]);
+      else url.searchParams.delete(key);
+    });
     url.searchParams.set("client_reference_id",
-      ["transmute", pageName(), source()].join("_").replace(/[^A-Za-z0-9_-]+/g, "-").slice(0, 200));
+      ["transmute", pageName(), source(campaign)].join("_").replace(/[^A-Za-z0-9_-]+/g, "-").slice(0, 200));
     a.href = url.href;
   }
 
@@ -81,7 +80,8 @@
       var a = enclosingLink(event.target);
       if (!a || typeof a.href !== "string") return;
       if (isCheckout(a)) {
-        send("checkout-klik", { product: a.getAttribute("data-product"), source: source(), page: pageName() });
+        tagCheckout(a);
+        send("checkout-klik", { product: a.getAttribute("data-product"), source: source(readCampaign()), page: pageName() });
         // Without the query, so the outbound report still counts one link as one link.
         send("Outbound Link: Click", { url: a.href.split("?")[0] });
         return;

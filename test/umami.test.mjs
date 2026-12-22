@@ -126,7 +126,7 @@ test('umamiBeforeSend keeps only utm_* and ref, reduces the referrer to a path o
 
 const source = readFileSync(join(siteDir, 'site-events.js'), 'utf8');
 
-function world({ umami = true, throws = false, host = 'transmute.run', path = '/', search = '', session = new Map(), links = [] } = {}) {
+function world({ umami = true, throws = false, host = 'transmute.run', path = '/', search = '', links = [] } = {}) {
   const listeners = {};
   const calls = [];
   const timers = [];
@@ -139,15 +139,22 @@ function world({ umami = true, throws = false, host = 'transmute.run', path = '/
     location: { host, pathname: path, search },
     URL,
     URLSearchParams,
-    sessionStorage: session && { getItem: (k) => session.get(k) ?? null, setItem: (k, v) => session.set(k, v) },
     document: { querySelectorAll: () => links, addEventListener: (type, fn, capture) => { (listeners[type] ||= []).push({ fn, capture }); } },
     Date: { now: () => now },
     setTimeout: (fn) => timers.push(fn),
   };
+  // Any touch of browser storage is recorded. The storage holds an old campaign,
+  // so a read would also show on the link.
+  const touched = [];
+  const storage = { getItem: () => '{"utm_source":"stored"}', setItem: () => {} };
+  for (const obj of [ctx, win]) for (const name of ['sessionStorage', 'localStorage']) {
+    Object.defineProperty(obj, name, { get: () => { touched.push(name); return storage; } });
+  }
+  Object.defineProperty(ctx.document, 'cookie', { get: () => { touched.push('cookie'); return ''; }, set: () => { touched.push('cookie'); } });
   vm.createContext(ctx);
   vm.runInContext(source, ctx);
   return {
-    calls, listeners, win,
+    calls, listeners, win, touched, location: ctx.location,
     fire: (type, event) => (listeners[type] || []).forEach((l) => l.fn({ type, button: 0, ...event })),
     wind: (ms) => { now += ms; return timers.splice(0).map((t) => t()).length; },
   };
@@ -227,25 +234,32 @@ const BUY = 'https://buy.stripe.com/eVqbJ0dvdbaW55cgN9bMQ02';
 const buy = () => ({ ...link(BUY, 'buy.stripe.com'), getAttribute: (n) => (n === 'data-product' ? 'transmute-desktop' : null) });
 const query = (a) => Object.fromEntries(new URL(a.href).searchParams);
 
-test('a buy link carries the campaign from the first tagged page of the visit, and no other parameter', () => {
-  const session = new Map();
-  world({ session, path: '/guides/csv-to-sql/', search: '?utm_source=news.letter&utm_medium=email&utm_campaign=jul%2026&code=secret' });
+test('a buy link carries the campaign of this page, no other parameter, and nothing is stored', () => {
   const a = buy();
-  world({ session, path: '/da/desktop/', links: [a] });
+  const w = world({ path: '/da/desktop/', search: '?utm_source=news.letter&utm_medium=email&utm_campaign=jul%2026&code=secret', links: [a] });
+  w.fire('click', { target: a });
   assert.equal(a.href.split('?')[0], BUY);
   assert.deepEqual(query(a), {
     utm_source: 'news.letter', utm_medium: 'email', utm_campaign: 'jul 26',
     client_reference_id: 'transmute_da-desktop_news-letter',
   });
+  assert.deepEqual(w.touched, []);
 });
 
-test('a buy link without a campaign says direct, and blocked storage does not stop the tagging', () => {
+test('a buy link on a page without a campaign says direct, whatever an earlier page had', () => {
+  world({ search: '?utm_source=earlier', links: [buy()] });
   const a = buy();
-  world({ links: [a] });
+  const w = world({ links: [a] });
   assert.deepEqual(query(a), { client_reference_id: 'transmute_home_direct' });
-  const b = buy();
-  world({ session: null, search: '?utm_source=x', links: [b] });
-  assert.deepEqual(query(b), { utm_source: 'x', client_reference_id: 'transmute_home_x' });
+  assert.deepEqual(w.touched, []);
+});
+
+test('the URL is read again at the click, and old tags do not stay on the link', () => {
+  const a = buy();
+  const w = world({ search: '?utm_source=before', links: [a] });
+  w.location.search = '?utm_medium=now';
+  w.fire('click', { target: a });
+  assert.deepEqual(query(a), { utm_medium: 'now', client_reference_id: 'transmute_home_direct' });
 });
 
 test('client_reference_id is always one Stripe accepts', () => {

@@ -33,7 +33,7 @@
 <script src="/site.js?v=5db72920" defer></script>
 <script src="/query-scrub.js?v=36039331"></script>
 <script defer src="https://stats.mahoje.dk/s.js" data-website-id="bd7f9717-13a6-4800-8be8-c01d6a1d0dce" data-domains="transmute.run,www.transmute.run" data-before-send="umamiBeforeSend"></script>
-<script src="/site-events.js?v=286636b4" defer></script>
+<script src="/site-events.js?v=43371f7f" defer></script>
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -131,7 +131,7 @@
 <p>Visits are counted with <a href="https://umami.is">Umami</a>, self-hosted on our own server in the EU at stats.mahoje.dk. It sets no cookies and stores no IP addresses or other personal data. It records the page you visit, the site that sent you, your country and your browser and device type. We only ever see the totals.</p>
 <p>The browser playground on the front page runs the engine in your browser, inside a sandboxed frame. What you type stays on your machine.</p>
 <p>Your theme choice (light or dark) is kept in your browser's local storage if you change it. It is never sent anywhere.</p>
-<p>If you arrive through a link with campaign tags (<code>utm_source</code> and the like), those tags are kept in your browser's session storage until you close the tab. If you then click a buy button, the tags and the name of the page you clicked on go to Stripe with you, and the click is counted in the visitor statistics. That tells us which links lead to a purchase, not who you are.</p>
+<p>If you arrive through a link with campaign tags (<code>utm_source</code> and the like), they are read from the address of the page you are on and are not stored in your browser. If you click a buy button on that page, the tags and the name of the page go to Stripe with you, and the click is counted in the visitor statistics. That tells us which links lead to a purchase, not who you are.</p>
 
 <h2 id="buying-pro">Buying Desktop Pro</h2>
 <p>Payment happens at <a href="https://stripe.com/privacy">Stripe</a>, which receives your name, email address, country and card details. Your card details never reach us. We keep your email address, order and licence key so we can deliver the key, help you with it and meet Danish bookkeeping rules, which require sales records to be kept for five years. The licence server also keeps the installation ids your key is active on.</p>
