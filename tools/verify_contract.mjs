@@ -152,6 +152,24 @@ function committedAndIgnored() {
   }
 }
 
+/**
+ * The files under site/ that exist here but that .gitignore keeps out of every
+ * commit. Wrangler's own cache is the one thing there that is meant to be ignored.
+ * Returns null outside a repository.
+ */
+function ignoredSiteFiles() {
+  try {
+    return execFileSync('git', ['-C', root, 'ls-files', '-o', '-i', '--exclude-standard', '--', 'site'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    })
+      .split('\n')
+      .filter((line) => line && !/(?:^|\/)(?:\.wrangler\/|\.DS_Store$)/.test(line));
+  } catch {
+    return null;
+  }
+}
+
 const scriptPath = fileURLToPath(import.meta.url);
 const root = resolve(dirname(scriptPath), '..');
 
@@ -1499,6 +1517,20 @@ check('no committed file is one the repository ignores', () => {
     /^__pycache__\/$/m.test(gitignore),
     '.gitignore does not ignore __pycache__/, so every run of the Python site tools leaves bytecode behind that the next `git add -A` can pick up',
   );
+});
+
+check('no file of the site is one the repository ignores', () => {
+  // `desktop/` in .gitignore was meant for the private app's folder and also
+  // matched site/desktop/ and site/da/desktop/. Every check was green on the
+  // machine that had the pages, and `git status` said nothing about them.
+  const ignored = ignoredSiteFiles();
+  if (ignored !== null) {
+    assert(
+      ignored.length === 0,
+      `${ignored.length} file(s) under site/ are ignored by .gitignore and will be missing from every clone: ${ignored.join(', ')}. ` +
+        'Anchor the rule to the repository root with a leading slash, and commit the files.',
+    );
+  }
 });
 
 check('the checked-in lockfile is present, honest and reproducible', () => {

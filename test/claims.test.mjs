@@ -275,6 +275,20 @@ test('a committed bytecode file the repository ignores is named and refused', ()
   assert.match(output, /git rm --cached/);
 });
 
+test('a page of the site the repository ignores is named and refused', () => {
+  const git = (dir, ...args) => execFileSync('git', ['-C', dir, ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const dir = repo();
+  git(dir, 'init', '--quiet', '--initial-branch=main');
+  assert.equal(contractCheck(dir).code, 0, 'the rules of this repository must not hide any page');
+
+  // The unanchored rule that kept both sales pages out of the commit.
+  const file = join(dir, '.gitignore');
+  writeFileSync(file, `${readFileSync(file, 'utf8')}\ndesktop/\n`);
+  const { code, output } = contractCheck(dir);
+  assert.equal(code, 1, 'an ignored page must not pass');
+  assert.match(output, /2 file\(s\) under site\/ are ignored by \.gitignore .*site\/da\/desktop\/index\.html, site\/desktop\/index\.html/);
+});
+
 /** The one line in each tool that reads the address, verbatim. */
 const DERIVES_SITE = 'json.loads((ROOT / "tools" / "product-contract.json").read_text(encoding="utf-8"))["site_url"].rstrip("/")';
 

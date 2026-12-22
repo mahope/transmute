@@ -249,9 +249,13 @@ test('a buy link without a campaign says direct, and blocked storage does not st
 });
 
 test('client_reference_id is always one Stripe accepts', () => {
-  const a = buy();
-  world({ path: `/${'long/'.repeat(60)}`, search: '?utm_source=%C3%A6%20%26%3Cb%3E', links: [a] });
-  assert.match(query(a).client_reference_id, /^[A-Za-z0-9_-]{1,200}$/);
+  // Two links, because the cut to 200 characters would hide the illegal ones behind a long path.
+  const illegal = buy();
+  world({ path: '/desktop/', search: '?utm_source=%C3%A6%20%26%3Cb%3E', links: [illegal] });
+  assert.equal(query(illegal).client_reference_id, 'transmute_desktop_-b-');
+  const long = buy();
+  world({ path: `/${'long/'.repeat(60)}`, search: '?utm_source=x', links: [long] });
+  assert.match(query(long).client_reference_id, /^[A-Za-z0-9_-]{200}$/);
 });
 
 test('a click on a buy link sends checkout-klik with product and source, and the outbound click without the query', () => {
