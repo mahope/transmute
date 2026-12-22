@@ -24,10 +24,13 @@
     "version": "0.2.1",
     "download_base": "https://github.com/mahope/transmute/releases/download/desktop-v{version}/",
     "files": {
-      "macos_arm64": "Transmute-macOS-aarch64-apple-darwin.zip",
-      "macos_x64": "Transmute-macOS-x86_64-apple-darwin.zip",
-      "windows_exe": "Transmute_{version}_x64-setup.exe",
-      "windows_msi": "Transmute_{version}_x64_en-US.msi"
+      "macos_arm64_dmg": "Transmute-Desktop-{version}-macos-arm64.dmg",
+      "macos_arm64_zip": "Transmute-Desktop-{version}-macos-arm64.zip",
+      "macos_x64_dmg": "Transmute-Desktop-{version}-macos-x64.dmg",
+      "macos_x64_zip": "Transmute-Desktop-{version}-macos-x64.zip",
+      "windows_exe": "Transmute-Desktop-{version}-windows-x64.exe",
+      "windows_msi": "Transmute-Desktop-{version}-windows-x64.msi",
+      "sha256sums": "SHA256SUMS"
     },
     "signed": {
       "macos": false,

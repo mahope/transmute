@@ -180,12 +180,19 @@ opening an unsigned app are all written from it.
   "Desktop is back in a few days" and the support address.
 - `version`: the build the download links fetch, from `download_base` and
   `files`. The release tag is `desktop-v<version>`, because the plain `v…` tags
-  belong to the npm package.
+  belong to the npm package; a `desktop-v` tag starts no workflow here.
+- `files`: the names the desktop build gives its files, `SHA256SUMS` included.
+  `npm test` fails on any other name.
 - `signed`: set `macos` or `windows` to `true` once that build is signed.
 
 Change it, run `python3 tools/site_chrome.py` (Python 3.12 or newer) and commit
 the pages it rewrites. `npm test` fails if the pages and the contract disagree,
 or if a version before 0.2.1 is put on sale: those builds cannot activate a key.
+
+To open the sale, first publish the files under `desktop-v<version>` in this
+repository's releases, not marked as the latest release (that is the CLI's
+place). Then change the one line `"purchasable": false,` to
+`"purchasable": true,`, run the generator, commit and deploy the site.
 
 ## License
 

@@ -51,6 +51,17 @@ const SECRET_PATTERN = /\b(?:sk|rk|pk|whsec)_[A-Za-z0-9]{8,}|\bBearer\s+[A-Za-z0
 const WORD_BEFORE = '(?<![\\p{L}\\p{N}_])';
 const WORD_AFTER = '(?![\\p{L}\\p{N}_])';
 const RECURRING_CLAIM = new RegExp(`${WORD_BEFORE}(?:per month|monthly|per year|yearly|annually|subscription fee|per month or year)${WORD_AFTER}|${WORD_BEFORE}(?:pr\\. måned|månedlig|per år|årlig)${WORD_AFTER}`, 'iu');
+/** The names the private repository's release build gives its files; a link to any other name is a 404. */
+const DESKTOP_FILES = {
+  macos_arm64_dmg: 'Transmute-Desktop-{version}-macos-arm64.dmg',
+  macos_arm64_zip: 'Transmute-Desktop-{version}-macos-arm64.zip',
+  macos_x64_dmg: 'Transmute-Desktop-{version}-macos-x64.dmg',
+  macos_x64_zip: 'Transmute-Desktop-{version}-macos-x64.zip',
+  windows_exe: 'Transmute-Desktop-{version}-windows-x64.exe',
+  windows_msi: 'Transmute-Desktop-{version}-windows-x64.msi',
+  sha256sums: 'SHA256SUMS',
+};
+
 /** Anything that promises a desktop build this repository does not publish. */
 const PUBLIC_DOWNLOAD_CLAIM = /github\.com\/mahope\/transmute\/releases/i;
 const DESKTOP_LABEL = /desktop[-\s]?app|desktopapp|macos,? windows/i;
@@ -452,8 +463,10 @@ check('desktop_release describes a build that can be sold', () => {
   assert(!onSale || order(release.version) >= order(FIRST_SELLABLE),
     `desktop_release puts version ${release.version} on sale, but builds before ${FIRST_SELLABLE} cannot activate a key bought today`);
   const base = `${String(contract.cli?.repository)}/releases/download/`;
-  assert(String(release.download_base).startsWith(base) && release.download_base.endsWith('/'), `desktop_release.download_base must be a folder under ${base}`);
-  assert(downloads.length > 0 && downloads.every(url => !/[{}\s]/.test(url)), 'desktop_release.files must name at least one build, with no placeholder but {version}');
+  assert(release.download_base === `${base}desktop-v{version}/`, `desktop_release.download_base must be ${base}desktop-v{version}/, the tag desktop builds are published under`);
+  for (const key of new Set([...Object.keys(DESKTOP_FILES), ...Object.keys(release.files ?? {})])) {
+    assert(release.files?.[key] === DESKTOP_FILES[key], `desktop_release.files.${key} is ${release.files?.[key]}, but the desktop build is named ${DESKTOP_FILES[key]}`);
+  }
   for (const system of ['macos', 'windows']) {
     assert(typeof release.signed?.[system] === 'boolean', `desktop_release.signed.${system} must be true or false, because the page tells buyers how to open an unsigned app`);
   }
@@ -481,6 +494,12 @@ check('the pages sell Desktop Pro exactly when the contract says it is on sale',
   for (const page of ['site/desktop/index.html', 'site/da/desktop/index.html']) {
     const text = readFileSync(join(root, page), 'utf8');
     for (const url of onSale ? downloads : []) assert(text.includes(`href="${url}"`), `${page} does not link ${url}; ${REGENERATE}`);
+  }
+  for (const page of ['site/index.html', 'site/da/index.html']) {
+    const text = readFileSync(join(root, page), 'utf8');
+    for (const url of onSale ? downloads.filter(name => /\.(?:dmg|exe)$/.test(name)) : []) {
+      assert(text.includes(`href="${url}"`), `${page} does not link ${url}; ${REGENERATE}`);
+    }
   }
 });
 
@@ -1009,7 +1028,8 @@ check('a file that says a key is refused for another product says which product 
 
   let named = 0;
   for (const file of claimed) {
-    const text = readFileSync(file, 'utf8');
+    // The buy button carries the product key in an attribute no reader sees.
+    const text = readFileSync(file, 'utf8').replace(/ data-product="[^"]*"/g, '');
     if (!WRONG_PRODUCT_REFUSAL.test(text)) continue;
     named += 1;
     for (const [needle, what] of envelope) {
@@ -1473,6 +1493,27 @@ check('the privacy pages say where the fonts come from, and the stylesheet prove
     const file = source[1].replace(/^['"]|['"]$/g, '').replace(/^\//, '');
     assert(existsSync(join(root, 'site', file)),
       `site/style.css points at ${file}, which is not in the repository: the privacy pages cannot promise a font the site does not ship`);
+  }
+});
+
+// A desktop build is published here under desktop-v<version>. publish.yml and
+// homebrew-bump.yml act on tags, so a wider pattern ("*", "**v*") or a trigger on
+// releases would send a desktop tag to npm or Homebrew.
+check('a desktop-v tag starts no workflow', () => {
+  const workflows = join(root, '.github', 'workflows');
+  for (const name of readdirSync(workflows).filter(entry => /\.ya?ml$/.test(entry))) {
+    const source = readFileSync(join(workflows, name), 'utf8').replace(/^\s*#.*\n/gm, '');
+    const on = /^on:\n((?:[ \t].*\n|\n)+)/m.exec(source)?.[1];
+    assert(on, `${name} does not write its triggers as an "on:" block, so this check cannot read whether a desktop-v tag starts it`);
+    assert(!/^ {2}(?:release|create):/m.test(on), `${name} runs when any tag or release is created, a desktop-v one included`);
+    const push = /^ {2}push:.*\n((?: {4}.*\n|\n)*)/m.exec(on);
+    if (!push) continue;
+    assert(/^ {4}(?:branches|tags):/m.test(push[1]), `${name} runs on every push, tags included; name its branches or tags`);
+    const tags = /^ {4}tags:[ \t]*(.*)\n((?: {6}.*\n)*)/m.exec(push[1]);
+    if (!tags) continue;
+    const patterns = `${tags[1]}\n${tags[2]}`.match(/[^\s"',[\]]+/g)?.filter(word => word !== '-') ?? [];
+    assert(patterns.length > 0 && patterns.every(pattern => pattern.startsWith('v')),
+      `${name} runs on the tags ${patterns.join(', ')}; only patterns that start with v are sure to leave a desktop-v tag alone`);
   }
 });
 

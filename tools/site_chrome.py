@@ -158,11 +158,16 @@ STRINGS = {
 
 
 FILE_LABELS = {
-    "macos_arm64": ("macOS, Apple silicon (.zip)", "macOS, Apple silicon (.zip)"),
-    "macos_x64": ("macOS, Intel (.zip)", "macOS, Intel (.zip)"),
+    "macos_arm64_dmg": ("macOS, Apple silicon (.dmg)", "macOS, Apple silicon (.dmg)"),
+    "macos_arm64_zip": ("macOS, Apple silicon (.zip)", "macOS, Apple silicon (.zip)"),
+    "macos_x64_dmg": ("macOS, Intel (.dmg)", "macOS, Intel (.dmg)"),
+    "macos_x64_zip": ("macOS, Intel (.zip)", "macOS, Intel (.zip)"),
     "windows_exe": ("Windows, 64-bit installer (.exe)", "Windows, 64-bit installationsfil (.exe)"),
     "windows_msi": ("Windows, 64-bit package (.msi)", "Windows, 64-bit pakke (.msi)"),
+    "sha256sums": ("SHA-256 checksums for all files", "SHA-256-kontrolsummer for alle filer"),
 }
+# The one file per system that the front pages offer; /desktop/ lists them all.
+HOME_FILES = {"macos_arm64_dmg": "macOS, Apple silicon", "macos_x64_dmg": "macOS, Intel", "windows_exe": "Windows"}
 
 
 def download_urls() -> dict[str, str]:
@@ -204,15 +209,24 @@ def block_downloads(lang: str) -> str:
     return f'<p>{"Nuværende version" if da else "Current version"}: {RELEASE["version"]}.</p>\n<ul>{items}</ul>'
 
 
+def block_quickdownload(lang: str) -> str:
+    """One download per system for the front pages. Empty off sale, where the notice above already says so."""
+    if not RELEASE["purchasable"]:
+        return ""
+    urls = download_urls()
+    links = " · ".join(f'<a href="{urls[key]}">{label}</a>' for key, label in HOME_FILES.items())
+    return f'<p>{"Prøv den gratis" if lang == "da" else "Try it free"}: {links}</p>'
+
+
 def block_signing(lang: str) -> str:
     """How to open a build the operating system does not know, for each system whose build is unsigned."""
     da, signed, out = lang == "da", RELEASE["signed"], []
     if not signed["macos"]:
         out.append(
-            "<p><strong>macOS:</strong> appen er endnu ikke signeret hos Apple, så macOS stopper den første gang. Pak zip-filen ud, og flyt Transmute til mappen Programmer. "
+            "<p><strong>macOS:</strong> appen er endnu ikke signeret hos Apple, så macOS stopper den første gang. Åbn dmg-filen, eller pak zip-filen ud, og flyt Transmute til mappen Programmer. "
             "Prøv at åbne den, luk advarslen, og vælg <em>Åbn alligevel</em> under Systemindstillinger, Anonymitet og sikkerhed. "
             "Siger macOS, at appen er beskadiget, så kør denne kommando og åbn den igen:</p>\n" if da else
-            "<p><strong>macOS:</strong> the app is not signed with Apple yet, so macOS stops it the first time. Unzip the file and move Transmute to your Applications folder. "
+            "<p><strong>macOS:</strong> the app is not signed with Apple yet, so macOS stops it the first time. Open the .dmg file, or unzip the .zip file, and move Transmute to your Applications folder. "
             "Try to open it, dismiss the warning, then choose <em>Open Anyway</em> under System Settings, Privacy &amp; Security. "
             "If macOS says the app is damaged, run this command and open it again:</p>\n")
         out.append("<pre><code>xattr -dr com.apple.quarantine /Applications/Transmute.app</code></pre>\n")
@@ -236,7 +250,7 @@ def block_status(lang: str) -> str:
             f"Questions: {SUPPORT_EMAIL}.")
 
 
-BLOCKS = {"cta": block_cta, "downloads": block_downloads, "signing": block_signing, "status": block_status}
+BLOCKS = {"cta": block_cta, "downloads": block_downloads, "quickdownload": block_quickdownload, "signing": block_signing, "status": block_status}
 
 
 def render_blocks(text: str, lang: str) -> str:
