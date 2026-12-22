@@ -51,6 +51,17 @@ const SECRET_PATTERN = /\b(?:sk|rk|pk|whsec)_[A-Za-z0-9]{8,}|\bBearer\s+[A-Za-z0
 const WORD_BEFORE = '(?<![\\p{L}\\p{N}_])';
 const WORD_AFTER = '(?![\\p{L}\\p{N}_])';
 const RECURRING_CLAIM = new RegExp(`${WORD_BEFORE}(?:per month|monthly|per year|yearly|annually|subscription fee|per month or year)${WORD_AFTER}|${WORD_BEFORE}(?:pr\\. måned|månedlig|per år|årlig)${WORD_AFTER}`, 'iu');
+/** The names the private repository's release build gives its files; a link to any other name is a 404. */
+const DESKTOP_FILES = {
+  macos_arm64_dmg: 'Transmute-Desktop-{version}-macos-arm64.dmg',
+  macos_arm64_zip: 'Transmute-Desktop-{version}-macos-arm64.zip',
+  macos_x64_dmg: 'Transmute-Desktop-{version}-macos-x64.dmg',
+  macos_x64_zip: 'Transmute-Desktop-{version}-macos-x64.zip',
+  windows_exe: 'Transmute-Desktop-{version}-windows-x64.exe',
+  windows_msi: 'Transmute-Desktop-{version}-windows-x64.msi',
+  sha256sums: 'SHA256SUMS',
+};
+
 /** Anything that promises a desktop build this repository does not publish. */
 const PUBLIC_DOWNLOAD_CLAIM = /github\.com\/mahope\/transmute\/releases/i;
 const DESKTOP_LABEL = /desktop[-\s]?app|desktopapp|macos,? windows/i;
@@ -452,8 +463,10 @@ check('desktop_release describes a build that can be sold', () => {
   assert(!onSale || order(release.version) >= order(FIRST_SELLABLE),
     `desktop_release puts version ${release.version} on sale, but builds before ${FIRST_SELLABLE} cannot activate a key bought today`);
   const base = `${String(contract.cli?.repository)}/releases/download/`;
-  assert(String(release.download_base).startsWith(base) && release.download_base.endsWith('/'), `desktop_release.download_base must be a folder under ${base}`);
-  assert(downloads.length > 0 && downloads.every(url => !/[{}\s]/.test(url)), 'desktop_release.files must name at least one build, with no placeholder but {version}');
+  assert(release.download_base === `${base}desktop-v{version}/`, `desktop_release.download_base must be ${base}desktop-v{version}/, the tag desktop builds are published under`);
+  for (const key of new Set([...Object.keys(DESKTOP_FILES), ...Object.keys(release.files ?? {})])) {
+    assert(release.files?.[key] === DESKTOP_FILES[key], `desktop_release.files.${key} is ${release.files?.[key]}, but the desktop build is named ${DESKTOP_FILES[key]}`);
+  }
   for (const system of ['macos', 'windows']) {
     assert(typeof release.signed?.[system] === 'boolean', `desktop_release.signed.${system} must be true or false, because the page tells buyers how to open an unsigned app`);
   }
@@ -481,6 +494,12 @@ check('the pages sell Desktop Pro exactly when the contract says it is on sale',
   for (const page of ['site/desktop/index.html', 'site/da/desktop/index.html']) {
     const text = readFileSync(join(root, page), 'utf8');
     for (const url of onSale ? downloads : []) assert(text.includes(`href="${url}"`), `${page} does not link ${url}; ${REGENERATE}`);
+  }
+  for (const page of ['site/index.html', 'site/da/index.html']) {
+    const text = readFileSync(join(root, page), 'utf8');
+    for (const url of onSale ? downloads.filter(name => /\.(?:dmg|exe)$/.test(name)) : []) {
+      assert(text.includes(`href="${url}"`), `${page} does not link ${url}; ${REGENERATE}`);
+    }
   }
 });
 

@@ -847,7 +847,13 @@ test('on sale: the flag alone brings back every buy button and the downloads of 
     assert.ok(html.includes(`href="${LINK}" data-product="transmute-desktop"`), `${path.join('/')} has no buy button`);
     assert.doesNotMatch(html, /Desktop er tilbage om få dage|Desktop is back in a few days/);
   }
-  assert.ok(page(dir, 'desktop').includes('/releases/download/desktop-v0.2.2/Transmute_0.2.2_x64-setup.exe"'));
+  const base = 'https://github.com/mahope/transmute/releases/download/desktop-v0.2.2/';
+  const main = ['macos-arm64.dmg', 'macos-x64.dmg', 'windows-x64.exe'].map(end => `Transmute-Desktop-0.2.2-${end}`);
+  const all = [...main, ...['macos-arm64.zip', 'macos-x64.zip', 'windows-x64.msi'].map(end => `Transmute-Desktop-0.2.2-${end}`), 'SHA256SUMS'];
+  for (const lang of [[], ['da']]) {
+    for (const name of main) assert.ok(page(dir, ...lang).includes(`href="${base}${name}"`), `the ${lang[0] ?? 'en'} front page does not link ${name}`);
+    for (const name of all) assert.ok(page(dir, ...lang, 'desktop').includes(`href="${base}${name}"`), `the ${lang[0] ?? 'en'} desktop page does not link ${name}`);
+  }
   assert.ok(readFileSync(join(dir, 'site', 'llms.txt'), 'utf8').includes(LINK));
 });
 
@@ -860,6 +866,24 @@ test('a flag flipped without rewriting the pages is refused, in both directions'
   setRelease(closed, { purchasable: true });
   setRelease(closed, { purchasable: false }, { generate: false });
   assert.match(contractCheck(closed).output, /links the checkout, but desktop_release\.purchasable is false/);
+});
+
+test('a desktop file name the build does not produce is refused', () => {
+  const dir = repo();
+  const { files } = readJson(dir, 'tools/product-contract.json').desktop_release;
+  setRelease(dir, { files: { ...files, windows_exe: 'Transmute_{version}_x64-setup.exe' } }, { generate: false });
+  const { code, output } = contractCheck(dir);
+  assert.equal(code, 1);
+  assert.match(output, /desktop_release\.files\.windows_exe is Transmute_\{version\}_x64-setup\.exe, but the desktop build is named Transmute-Desktop-\{version\}-windows-x64\.exe/);
+});
+
+test('a workflow that a desktop-v tag would start is refused', () => {
+  for (const pattern of ['"*"', '"**v*"', '"v*", "desktop-v*"']) {
+    const dir = repo();
+    const file = join(dir, '.github', 'workflows', 'publish.yml');
+    writeFileSync(file, readFileSync(file, 'utf8').replace('tags: ["v*"]', `tags: [${pattern}]`));
+    assert.match(contractCheck(dir).output, /publish\.yml runs on the tags .*leave a desktop-v tag alone/, pattern);
+  }
 });
 
 test('a desktop build that cannot activate a new key is refused on sale', () => {
