@@ -4,18 +4,14 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![npm](https://img.shields.io/badge/install-npx%20%40mahope%2Ftransmute-CB3837)](https://github.com/mahope/transmute#install--run)
 
-> **Status as of 2026-11-22:** Transmute Desktop is no longer sold, and no paid
-> versions exist. The CLI in this repository is free open source (MIT) and stays
-> free and unlimited.
-
 Cross-platform CLI data transformer — JSON, CSV, YAML, XML. Filter, sort, map, pick, omit, unique and convert between formats. Zero dependencies, runs anywhere Node.js runs (macOS, Windows, Linux).
 
-**Transmute Desktop** was a separate, closed-source app for macOS, Windows and
-Linux that ran the same engine with a visual pipeline builder. It is no longer
-sold, and its source was never in this repository. Licences that were already
-issued keep working; [transmute.run/support](https://transmute.run/support/) has
-the activation steps and how to reach a person. The CLI in this repository is
-free and unlimited, with no key and no limits.
+**Transmute Desktop** is a separate, closed-source app for macOS and
+Windows that runs the same engine with a visual pipeline builder. Its source is
+not in this repository. Pro is a $19 one-time licence for up to
+3 machines; [transmute.run/desktop](https://transmute.run/desktop/) has the
+download, the price and whether it is on sale right now.
+The CLI in this repository is free and unlimited, with no key and no limits.
 
 ## Install / run
 
@@ -174,17 +170,35 @@ There is deliberately no deploy workflow. `npm test` fails if any workflow under
 `.github/workflows/` can publish, under any trigger, so the site can only go out
 when a person runs the command above.
 
+## Putting Desktop on sale, or taking it off
+
+`desktop_release` in `tools/product-contract.json` decides what the site says
+about Transmute Desktop: the buy buttons, the download links and the advice on
+opening an unsigned app are all written from it.
+
+- `purchasable`: `true` shows the payment link and the downloads, `false` shows
+  "Desktop is back in a few days" and the support address.
+- `version`: the build the download links fetch, from `download_base` and
+  `files`. The release tag is `desktop-v<version>`, because the plain `v…` tags
+  belong to the npm package.
+- `signed`: set `macos` or `windows` to `true` once that build is signed.
+
+Change it, run `python3 tools/site_chrome.py` (Python 3.12 or newer) and commit
+the pages it rewrites. `npm test` fails if the pages and the contract disagree,
+or if a version before 0.2.1 is put on sale: those builds cannot activate a key.
+
 ## License
 
-MIT (CLI and engine). Transmute Desktop Pro is no longer sold; keys that were
-already issued are still activated through the Mahope licence server at
-`mahope.tools`.
+MIT (CLI and engine). Transmute Desktop Pro is sold separately via Stripe; its
+licence is activated through the Mahope licence server at `mahope.tools`.
 
 Like the project? [Support open source](https://donate.stripe.com/7sYeVcbn50wieFM8gDbMQ0c).
 
-## Open source and the desktop app
+## Open source and Pro
 
 The CLI in this repository is open source (MIT) and always free. Transmute
-Desktop was a paid, closed-source app, built from a private repository. It is
-no longer sold: see [transmute.run/support](https://transmute.run/support/) if
-you already have a key and need help activating it.
+Desktop is a paid, closed-source app, built from a private repository: see
+[transmute.run/desktop](https://transmute.run/desktop/) for the app and
+[transmute.run/support](https://transmute.run/support/) for help with a key.
+The seller is Mahope, CVR 39413892, Denmark:
+[terms](https://transmute.run/terms/), [refunds](https://transmute.run/refund/).
