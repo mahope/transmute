@@ -206,7 +206,12 @@ def block_downloads(lang: str) -> str:
         return ("<p>Downloadlinkene kommer tilbage her sammen med den nye version.</p>" if da
                 else "<p>The download links return here together with the new version.</p>")
     items = "".join(f'<li><a href="{url}">{FILE_LABELS[key][da]}</a></li>' for key, url in download_urls().items())
-    return f'<p>{"Nuværende version" if da else "Current version"}: {RELEASE["version"]}.</p>\n<ul>{items}</ul>'
+    note = "" if "windows_msi" in RELEASE["files"] else (
+        "\n<p>Der er ingen .msi-fil i denne version. Installerede du Transmute med en .msi-fil, så behold din version indtil videre. "
+        "Installér ikke .exe-filen oven i den, for så kan Windows vise Transmute to gange.</p>" if da else
+        "\n<p>There is no .msi file in this version. If you installed Transmute with an .msi file, keep your version for now. "
+        "Do not install the .exe file on top of it, because Windows may then list Transmute twice.</p>")
+    return f'<p>{"Nuværende version" if da else "Current version"}: {RELEASE["version"]}.</p>\n<ul>{items}</ul>{note}'
 
 
 def block_quickdownload(lang: str) -> str:

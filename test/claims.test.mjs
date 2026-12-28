@@ -855,7 +855,7 @@ test('on sale: the flag alone brings back every buy button and the downloads of 
   }
   const base = 'https://github.com/mahope/transmute/releases/download/desktop-v0.2.2/';
   const main = ['macos-arm64.dmg', 'macos-x64.dmg', 'windows-x64.exe'].map(end => `Transmute-Desktop-0.2.2-${end}`);
-  const all = [...main, ...['macos-arm64.zip', 'macos-x64.zip', 'windows-x64.msi'].map(end => `Transmute-Desktop-0.2.2-${end}`), 'SHA256SUMS'];
+  const all = [...main, ...['macos-arm64.zip', 'macos-x64.zip'].map(end => `Transmute-Desktop-0.2.2-${end}`), 'SHA256SUMS'];
   for (const lang of [[], ['da']]) {
     for (const name of main) assert.ok(page(dir, ...lang).includes(`href="${base}${name}"`), `the ${lang[0] ?? 'en'} front page does not link ${name}`);
     for (const name of all) assert.ok(page(dir, ...lang, 'desktop').includes(`href="${base}${name}"`), `the ${lang[0] ?? 'en'} desktop page does not link ${name}`);

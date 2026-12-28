@@ -465,6 +465,8 @@ check('desktop_release describes a build that can be sold', () => {
   const base = `${String(contract.cli?.repository)}/releases/download/`;
   assert(release.download_base === `${base}desktop-v{version}/`, `desktop_release.download_base must be ${base}desktop-v{version}/, the tag desktop builds are published under`);
   for (const key of new Set([...Object.keys(DESKTOP_FILES), ...Object.keys(release.files ?? {})])) {
+    // A release leaves the .msi out when the build could not test installing it.
+    if (key === 'windows_msi' && release.files?.[key] === undefined) continue;
     assert(release.files?.[key] === DESKTOP_FILES[key], `desktop_release.files.${key} is ${release.files?.[key]}, but the desktop build is named ${DESKTOP_FILES[key]}`);
   }
   for (const system of ['macos', 'windows']) {
