@@ -19,12 +19,14 @@ permissions:
 
 jobs:
   publish:
+    # Only v* tags may use this environment; npm trusts nothing else.
+    environment: npm
     # Pinned, not ubuntu-latest: GitHub moves that label to Ubuntu 26.04 in a
     # rollout starting 19 October 2026 (actions/runner-images#14748). The image
     # carries GitHub CLI 2.101.0, which is what "gh release create" below needs.
     runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Full history, so the step below can ask whether the tagged commit is
           # on the default branch. A shallow clone cannot answer that.
