@@ -3,8 +3,10 @@ name: Publish
 # Publishes to npm and creates the GitHub release when a version tag is pushed:
 #   npm run release -- patch      # npm version + git push --follow-tags
 #
-# Needs the NPM_TOKEN repository secret (npm granular access token, read/write
-# on the @mahope scope, bypass 2FA). Provenance is attached via GitHub OIDC.
+# Authentication is npm Trusted Publishing: npm trusts this workflow's GitHub
+# Actions OIDC identity, so there is no token to store. Configured once on
+# npmjs.com under the package's Settings, Trusted Publisher (GitHub Actions,
+# this repository, workflow publish.yml). Needs npm 11.5.1 or newer (ships with Node 24).
 
 on:
   push:
@@ -17,20 +19,22 @@ permissions:
 
 jobs:
   publish:
+    # Only v* tags may use this environment; npm trusts nothing else.
+    environment: npm
     # Pinned, not ubuntu-latest: GitHub moves that label to Ubuntu 26.04 in a
     # rollout starting 19 October 2026 (actions/runner-images#14748). The image
     # carries GitHub CLI 2.101.0, which is what "gh release create" below needs.
     runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Full history, so the step below can ask whether the tagged commit is
           # on the default branch. A shallow clone cannot answer that.
           fetch-depth: 0
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version: 24
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
 
@@ -63,8 +67,6 @@ jobs:
           echo "$RELEASE_TAG is on $default"
 
       - name: Publish to npm
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: npm publish --provenance --access public
 
       - name: Create GitHub release if it does not exist
